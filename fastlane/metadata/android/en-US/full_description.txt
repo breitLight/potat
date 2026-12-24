@@ -1,0 +1,40 @@
+Potat turns your Android phone into a remote for your Apple TV. Use it full screen, or from a home screen widget without opening the app. There is no account to make, there are no ads, and nothing is tracked.
+
+Everything is included. The widget, the app launcher and now playing are part of the app, not extras to unlock.
+
+ON YOUR HOME SCREEN
+• A widget you can resize, from one row of buttons to a full remote
+• Wide widgets can show the title and cover of what’s playing
+• Give the widget its own look, or make its background see-through
+
+EASY TO SET UP
+Open Potat, pick your TV from the list, and type the PIN it shows. There is nothing to install on the TV.
+
+THE REMOTE
+• A touchpad for swiping, or a D-pad if you prefer buttons
+• Play, pause, skip, volume, mute, back, home and power
+• Your phone’s keyboard for searches and passwords on the TV
+• Your phone’s volume buttons can change the TV’s volume
+• Vibration on each press in five settings, from off to strongest
+
+NOW PLAYING
+See the title, cover and progress of what’s on, and drag to another moment. Pause, seek and change the volume from the notification shade too. This takes one more PIN from your TV, and what appears depends on what each TV app shares.
+
+YOUR TV APPS
+Open any app in your Apple TV’s list with a tap. Star your favorites to put them on the widget and in the menu of Potat’s icon. Quick Settings tiles play, pause and open the remote.
+
+FIFTEEN LOOKS
+Choose a silver aluminum body with black buttons, dark and light colors, or a look that follows your wallpaper.
+
+PRIVATE BY DESIGN
+Button presses and text go straight from your phone to your TV over your home network, encrypted. Potat has no server. If a cover is only available on the web, it asks before downloading it.
+
+OPEN SOURCE
+Potat is open source under the GNU GPL, version 3, and based on Apple TV Remote by jrs8205. Source code: https://github.com/breitLight/potat/releases
+
+WHAT YOU NEED
+• Android 14 or newer
+• An Apple TV on the same home network as your phone
+• A moment in front of the TV to enter the PIN it shows
+
+Independent app, not made, endorsed or sponsored by Apple. Apple TV is a trademark of Apple Inc., registered in the U.S. and other countries and regions.

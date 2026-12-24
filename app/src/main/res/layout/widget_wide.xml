@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pad beside the buttons. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="horizontal"
+    android:padding="8dp">
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:padding="3dp">
+        <include
+            layout="@layout/widget_part_dial" />
+    </FrameLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <LinearLayout
+            style="@style/WidgetRow">
+            <ImageButton
+                android:id="@+id/widget_back"
+                style="@style/WidgetButton"
+                android:contentDescription="@string/cd_back"
+                android:src="@drawable/ic_back" />
+            <ImageButton
+                android:id="@+id/widget_home"
+                style="@style/WidgetButton"
+                android:contentDescription="@string/cd_home"
+                android:src="@drawable/ic_home" />
+            <ImageButton
+                android:id="@+id/widget_power"
+                style="@style/WidgetButton"
+                android:contentDescription="@string/cd_power"
+                android:src="@drawable/ic_power" />
+        </LinearLayout>
+        <LinearLayout
+            style="@style/WidgetRow">
+            <ImageButton
+                android:id="@+id/widget_mic"
+                style="@style/WidgetButton"
+                android:contentDescription="@string/cd_voice"
+                android:src="@drawable/ic_mic" />
+            <ImageButton
+                android:id="@+id/widget_play"
+                style="@style/WidgetButton.Main"
+                android:contentDescription="@string/cd_play_pause"
+                android:src="@drawable/ic_play_pause" />
+            <ImageButton
+                android:id="@+id/widget_apps"
+                style="@style/WidgetButton"
+                android:contentDescription="@string/cd_apps"
+                android:src="@drawable/ic_apps" />
+        </LinearLayout>
+        <LinearLayout
+            style="@style/WidgetRow">
+            <LinearLayout
+                android:id="@+id/widget_volume"
+                style="@style/WidgetVolume">
+                <ImageButton
+                    android:id="@+id/widget_volume_down"
+                    style="@style/WidgetBare"
+                    android:contentDescription="@string/cd_volume_down"
+                    android:src="@drawable/ic_volume_down" />
+                <ImageButton
+                    android:id="@+id/widget_mute"
+                    style="@style/WidgetBare"
+                    android:contentDescription="@string/cd_mute"
+                    android:src="@drawable/ic_mute" />
+                <ImageButton
+                    android:id="@+id/widget_volume_up"
+                    style="@style/WidgetBare"
+                    android:contentDescription="@string/cd_volume_up"
+                    android:src="@drawable/ic_volume_up" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

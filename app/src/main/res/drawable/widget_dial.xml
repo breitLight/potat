@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round pad. Large, so that it always fills its place. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="600dp"
+    android:height="600dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path android:fillColor="@color/widget_button" android:pathData="M100,0 a100,100 0 1,1 0,200 a100,100 0 1,1 0,-200 Z" />
+</vector>

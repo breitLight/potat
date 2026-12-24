@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget's layouts have in common. -->
+<resources>
+    <style name="WidgetRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="WidgetAppRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="WidgetButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:background">@drawable/widget_chip</item>
+        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foregroundTint">@color/widget_edge</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/widget_on_button</item>
+    </style>
+    <style name="WidgetButton.Main">
+        <item name="android:background">@drawable/widget_button_main</item>
+        <item name="android:tint">@color/widget_on_accent</item>
+    </style>
+    <!-- Beside the round pad, where a square has room left. -->
+    <style name="WidgetCorner">
+        <item name="android:layout_width">38dp</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:background">@drawable/widget_chip</item>
+        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foregroundTint">@color/widget_edge</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/widget_on_button</item>
+    </style>
+    <style name="WidgetCorner.Main">
+        <item name="android:background">@drawable/widget_button_main</item>
+        <item name="android:tint">@color/widget_on_accent</item>
+    </style>
+    <!-- One bar for the volume, as in the app; its buttons have no face of their own. -->
+    <style name="WidgetVolume">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:background">@drawable/widget_chip</item>
+        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foregroundTint">@color/widget_edge</item>
+    </style>
+    <style name="WidgetBare">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/widget_touch</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/widget_on_button</item>
+    </style>
+    <style name="WidgetChip">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:background">@drawable/widget_chip</item>
+        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foregroundTint">@color/widget_edge</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:textColor">@color/widget_on_button</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="WidgetChip.Small">
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetName">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetName.Large">
+        <item name="android:maxLines">2</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="WidgetName.Panel">
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/widget_on_button</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetStatus">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text_secondary</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="WidgetStatus.Large">
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="WidgetStatus.Panel">
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/widget_on_button</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+</resources>

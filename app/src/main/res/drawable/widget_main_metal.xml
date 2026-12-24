@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gray on purpose: the fill is multiplied with it, which gives the metal looks the soft gloss of the app's buttons. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/widget_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#FFFAFAFA"
+                android:centerY="0.42"
+                android:endColor="#FFD8D8D8"
+                android:startColor="#FFFFFFFF" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</ripple>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The edge of OK in the middle of the pad. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="600dp"
+    android:height="600dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path android:strokeColor="#26FFFFFF" android:strokeWidth="1.5" android:pathData="M100,62 a38,38 0 1,1 0,76 a38,38 0 1,1 0,-76 Z" />
+</vector>

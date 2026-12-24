@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two rows. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <LinearLayout
+        style="@style/WidgetRow">
+        <ImageButton
+            android:id="@+id/widget_back"
+            style="@style/WidgetButton"
+            android:contentDescription="@string/cd_back"
+            android:src="@drawable/ic_back" />
+        <ImageButton
+            android:id="@+id/widget_play"
+            style="@style/WidgetButton.Main"
+            android:contentDescription="@string/cd_play_pause"
+            android:src="@drawable/ic_play_pause" />
+        <ImageButton
+            android:id="@+id/widget_home"
+            style="@style/WidgetButton"
+            android:contentDescription="@string/cd_home"
+            android:src="@drawable/ic_home" />
+    </LinearLayout>
+    <LinearLayout
+        style="@style/WidgetRow">
+        <LinearLayout
+            android:id="@+id/widget_volume"
+            style="@style/WidgetVolume">
+            <ImageButton
+                android:id="@+id/widget_volume_down"
+                style="@style/WidgetBare"
+                android:contentDescription="@string/cd_volume_down"
+                android:src="@drawable/ic_volume_down" />
+            <ImageButton
+                android:id="@+id/widget_mute"
+                style="@style/WidgetBare"
+                android:contentDescription="@string/cd_mute"
+                android:src="@drawable/ic_mute" />
+            <ImageButton
+                android:id="@+id/widget_volume_up"
+                style="@style/WidgetBare"
+                android:contentDescription="@string/cd_volume_up"
+                android:src="@drawable/ic_volume_up" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's round pad. The first picture keeps it round: it is as large as fits and always square, and the rest follows its edges. -->
+<RelativeLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/widget_dial"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:adjustViewBounds="true"
+        android:contentDescription="@null"
+        android:foreground="@drawable/widget_edge_round"
+        android:foregroundTint="@color/widget_edge"
+        android:src="@drawable/widget_dial" />
+    <ImageView
+        android:id="@+id/widget_dial_metal"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignStart="@id/widget_dial"
+        android:layout_alignTop="@id/widget_dial"
+        android:layout_alignEnd="@id/widget_dial"
+        android:layout_alignBottom="@id/widget_dial"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_dial_metal"
+        android:visibility="gone" />
+    <ImageView
+        android:id="@+id/widget_dial_ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignStart="@id/widget_dial"
+        android:layout_alignTop="@id/widget_dial"
+        android:layout_alignEnd="@id/widget_dial"
+        android:layout_alignBottom="@id/widget_dial"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_dial_ring"
+        android:tint="@color/widget_on_button" />
+    <ImageView
+        android:id="@+id/widget_dial_marks"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignStart="@id/widget_dial"
+        android:layout_alignTop="@id/widget_dial"
+        android:layout_alignEnd="@id/widget_dial"
+        android:layout_alignBottom="@id/widget_dial"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_dial_marks"
+        android:tint="@color/widget_on_button" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_alignStart="@id/widget_dial"
+        android:layout_alignTop="@id/widget_dial"
+        android:layout_alignEnd="@id/widget_dial"
+        android:layout_alignBottom="@id/widget_dial"
+        android:orientation="vertical">
+        <ImageButton
+            android:id="@+id/widget_up"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="30"
+            android:background="@drawable/widget_touch"
+            android:contentDescription="@string/cd_up" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="40"
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/widget_left"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="30"
+                android:background="@drawable/widget_touch"
+                android:contentDescription="@string/cd_left" />
+            <TextView
+                android:id="@+id/widget_select"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="40"
+                android:background="@drawable/widget_touch"
+                android:gravity="center"
+                android:text="@string/remote_select"
+                android:textColor="@color/widget_on_button"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+            <ImageButton
+                android:id="@+id/widget_right"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="30"
+                android:background="@drawable/widget_touch"
+                android:contentDescription="@string/cd_right" />
+        </LinearLayout>
+        <ImageButton
+            android:id="@+id/widget_down"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="30"
+            android:background="@drawable/widget_touch"
+            android:contentDescription="@string/cd_down" />
+    </LinearLayout>
+</RelativeLayout>

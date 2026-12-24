@@ -1,0 +1,265 @@
+package com.jrs8205.appletvremote.ui.remote
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.jrs8205.appletvremote.R
+import com.jrs8205.appletvremote.nowplaying.NowPlayingSetup
+import com.jrs8205.appletvremote.protocol.airplay.AirPlayHttpException
+import com.jrs8205.appletvremote.protocol.airplay.NowPlaying
+import com.jrs8205.appletvremote.protocol.airplay.PlaybackStatus
+import com.jrs8205.appletvremote.protocol.pairing.PairingException
+import com.jrs8205.appletvremote.ui.theme.LocalRemotePalette
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+/** The position in seconds, moving on by itself while the TV plays. */
+@Composable
+private fun positionOf(playing: NowPlaying): Double? {
+    val position by produceState(playing.positionSeconds(System.currentTimeMillis()), playing) {
+        while (true) {
+            value = playing.positionSeconds(System.currentTimeMillis())
+            if (playing.status != PlaybackStatus.PLAYING) break
+            delay(500)
+        }
+    }
+    return position
+}
+
+@Composable
+private fun Cover(art: Bitmap?, modifier: Modifier) {
+    val palette = LocalRemotePalette.current
+    Box(modifier.background(palette.pad), contentAlignment = Alignment.Center) {
+        if (art != null) {
+            Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(Icons.Rounded.Movie, contentDescription = null, tint = palette.onButtonMuted)
+        }
+    }
+}
+
+/** What plays, in one line above the remote; a tap opens the full view. */
+@Composable
+fun NowPlayingCard(playing: NowPlaying, art: Bitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalRemotePalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(palette.face())
+            .border(1.dp, palette.edge, RoundedCornerShape(22.dp))
+            .clickable(onClickLabel = stringResource(R.string.now_playing_open), role = Role.Button, onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(art, Modifier.width(72.dp).fillMaxHeight())
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(playing.headline.orEmpty(), style = MaterialTheme.typography.titleSmall, color = palette.onButton, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            (playing.detail ?: playing.appName)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onButtonMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val length = playing.durationSeconds
+            val position = positionOf(playing)
+            if (length != null && position != null) {
+                Spacer(Modifier.height(7.dp))
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(palette.onButtonMuted.copy(alpha = 0.3f))) {
+                    Box(Modifier.fillMaxWidth((position / length).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(palette.highlight, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+/** Offered once, in the same place, as long as the second pairing is missing. */
+@Composable
+fun NowPlayingOffer(onSetUp: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalRemotePalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(palette.face())
+            .border(1.dp, palette.edge, RoundedCornerShape(22.dp))
+            .clickable(role = Role.Button, onClick = onSetUp)
+            .padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.now_playing_offer), style = MaterialTheme.typography.titleSmall, color = palette.onButton)
+            Text(stringResource(R.string.now_playing_offer_hint), style = MaterialTheme.typography.bodySmall, color = palette.onButtonMuted)
+        }
+        IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.dismiss), tint = palette.onButtonMuted) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit, onDismiss: () -> Unit) {
+    val palette = LocalRemotePalette.current
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = palette.top) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).navigationBarsPadding().padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Posters stand, stills lie down: the picture keeps its own shape inside a fixed height.
+            val shape = RoundedCornerShape(20.dp)
+            if (art != null) {
+                Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).widthIn(max = 360.dp).aspectRatio(art.width / art.height.toFloat()).clip(shape))
+            } else {
+                Cover(null, Modifier.size(width = 220.dp, height = 220.dp).clip(shape))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(playing.headline.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.text, textAlign = TextAlign.Center)
+            playing.detail?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = palette.muted, textAlign = TextAlign.Center) }
+            playing.appName?.let { Text(stringResource(R.string.now_playing_app, it), style = MaterialTheme.typography.bodySmall, color = palette.muted, modifier = Modifier.padding(top = 4.dp)) }
+            val length = playing.durationSeconds
+            val position = positionOf(playing)
+            if (length != null && position != null) {
+                Spacer(Modifier.height(16.dp))
+                // While a finger holds the slider, or the TV has not caught up with it, the chosen place is shown.
+                var chosen by remember { mutableStateOf<Double?>(null) }
+                LaunchedEffect(playing) { chosen = null }
+                val shown = chosen ?: position
+                val at = clock(shown)
+                val positionLabel = stringResource(R.string.now_playing_position)
+                Slider(
+                    value = shown.toFloat(),
+                    onValueChange = { chosen = it.toDouble() },
+                    onValueChangeFinished = { chosen?.let(onSeek) },
+                    valueRange = 0f..length.toFloat(),
+                    enabled = playing.canSeek,
+                    // Read out as a time instead of a percentage.
+                    modifier = Modifier.semantics { contentDescription = positionLabel; stateDescription = at },
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(at, style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                    Text("-" + clock(length - shown), style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                }
+            }
+        }
+    }
+}
+
+private fun clock(seconds: Double): String {
+    val total = seconds.toLong().coerceAtLeast(0)
+    val hours = total / 3600
+    return if (hours > 0) String.format(Locale.ROOT, "%d:%02d:%02d", hours, total / 60 % 60, total % 60) else String.format(Locale.ROOT, "%d:%02d", total / 60, total % 60)
+}
+
+/** Leads through the second pairing; shown over whatever screen started it. */
+@Composable
+fun NowPlayingSetupDialog(setup: NowPlayingSetup, onPin: (String) -> Unit, onRetry: () -> Unit, onClose: () -> Unit) {
+    if (setup == NowPlayingSetup.Idle) return
+    LaunchedEffect(setup) { if (setup == NowPlayingSetup.Done) onClose() }
+    AlertDialog(
+        onDismissRequest = { },
+        title = { Text(stringResource(R.string.now_playing_setup)) },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                when (setup) {
+                    is NowPlayingSetup.EnterPin -> {
+                        Text(stringResource(if (setup.lastWasWrong) R.string.now_playing_pin_wrong else R.string.now_playing_pin))
+                        Spacer(Modifier.height(16.dp))
+                        var pin by remember(setup) { mutableStateOf("") }
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        LaunchedEffect(pin) { if (pin.length == 4) onPin(pin) }
+                        OutlinedTextField(
+                            value = pin,
+                            onValueChange = { value -> pin = value.filter(Char::isDigit).take(4) },
+                            label = { Text(stringResource(R.string.pairing_pin)) },
+                            singleLine = true,
+                            isError = setup.lastWasWrong,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
+                            modifier = Modifier.focusRequester(focus),
+                        )
+                    }
+                    is NowPlayingSetup.Failed -> Text(stringResource(failure(setup.reason)))
+                    else -> CircularProgressIndicator()
+                }
+            }
+        },
+        confirmButton = { if (setup is NowPlayingSetup.Failed) TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun failure(reason: Throwable): Int = when (reason) {
+    is AirPlayHttpException -> R.string.now_playing_refused
+    is PairingException.Backoff, is PairingException.MaxTries -> R.string.now_playing_backoff
+    is PairingException -> R.string.now_playing_refused
+    else -> R.string.now_playing_unreachable
+}
+
+/** Asked the first time an app on the TV names a web address instead of sending its cover. */
+@Composable
+fun CoverQuestionDialog(server: String, onAnswer: (Boolean) -> Unit, onLater: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onLater,
+        title = { Text(stringResource(R.string.covers_question)) },
+        text = { Text(stringResource(R.string.covers_question_body, server)) },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.covers_allow)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.covers_refuse)) } },
+    )
+}

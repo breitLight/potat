@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pad with the four most used buttons in the corners. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="8dp">
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="20dp">
+            <include
+                layout="@layout/widget_part_dial" />
+        </FrameLayout>
+        <ImageButton
+            android:id="@+id/widget_back"
+            style="@style/WidgetCorner"
+            android:layout_gravity="top|start"
+            android:contentDescription="@string/cd_back"
+            android:src="@drawable/ic_back" />
+        <ImageButton
+            android:id="@+id/widget_play"
+            style="@style/WidgetCorner.Main"
+            android:layout_gravity="top|end"
+            android:contentDescription="@string/cd_play_pause"
+            android:src="@drawable/ic_play_pause" />
+        <ImageButton
+            android:id="@+id/widget_volume_down"
+            style="@style/WidgetCorner"
+            android:layout_gravity="bottom|start"
+            android:contentDescription="@string/cd_volume_down"
+            android:src="@drawable/ic_volume_down" />
+        <ImageButton
+            android:id="@+id/widget_volume_up"
+            style="@style/WidgetCorner"
+            android:layout_gravity="bottom|end"
+            android:contentDescription="@string/cd_volume_up"
+            android:src="@drawable/ic_volume_up" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,284 @@
+package com.jrs8205.appletvremote
+
+import android.app.Application
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.Flow
+import com.jrs8205.appletvremote.quick.WidgetContent
+import com.jrs8205.appletvremote.protocol.airplay.AIRPLAY_PORT
+import com.jrs8205.appletvremote.nowplaying.NowPlayingManager
+import com.jrs8205.appletvremote.nowplaying.Images
+import com.jrs8205.appletvremote.data.AirPlayRepository
+import android.graphics.Bitmap
+import android.app.NotificationManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Build
+import android.content.Intent
+import android.widget.Toast
+import com.jrs8205.appletvremote.protocol.companion.ConnectionState
+import com.jrs8205.appletvremote.protocol.companion.PlayState
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
+import com.jrs8205.appletvremote.service.media.RemoteMediaService
+import com.jrs8205.appletvremote.service.wake.WakeService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import androidx.annotation.OptIn
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.jrs8205.appletvremote.control.LinkResult
+import com.jrs8205.appletvremote.control.TvLink
+import com.jrs8205.appletvremote.data.AppIcon
+import com.jrs8205.appletvremote.data.AppsRepository
+import com.jrs8205.appletvremote.data.DeviceRepository
+import com.jrs8205.appletvremote.data.IdentityRepository
+import com.jrs8205.appletvremote.data.KeystoreSecretCipher
+import com.jrs8205.appletvremote.data.SettingsRepository
+import com.jrs8205.appletvremote.data.appDataStore
+import com.jrs8205.appletvremote.discovery.AndroidSocketConnector
+import com.jrs8205.appletvremote.discovery.DeviceDiscovery
+import com.jrs8205.appletvremote.discovery.NsdDiscovery
+import com.jrs8205.appletvremote.remote.ConnectionLog
+import com.jrs8205.appletvremote.remote.FileLogSink
+import com.jrs8205.appletvremote.quick.RemoteWidget
+import com.jrs8205.appletvremote.quick.Shortcuts
+import com.jrs8205.appletvremote.remote.Readiness
+import com.jrs8205.appletvremote.remote.RemoteController
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+class AppContainer(private val context: Context) {
+
+    /** The menu on the icon belongs to one entry of the home screen, so it has to move along. */
+    fun setIcon(icon: AppIcon) {
+        AppIcon.choose(context, icon)
+        appScope.launch {
+            runCatching { Shortcuts.publish(context, appsRepository.library.first()) }
+                .onFailure { connectionLog.log { "shortcut update failed: $it" } }
+        }
+    }
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val settingsRepository = SettingsRepository(context.appDataStore)
+    val deviceRepository = DeviceRepository(context.appDataStore, KeystoreSecretCipher())
+    val identityRepository = IdentityRepository(context.appDataStore)
+    val appsRepository = AppsRepository(context.appDataStore)
+    private val connector = AndroidSocketConnector(context.getSystemService(ConnectivityManager::class.java))
+    /** Where the TV offers AirPlay; only tests change it. */
+    @Volatile var airPlayPort = AIRPLAY_PORT
+    val logSink = FileLogSink(File(context.filesDir, "logs"))
+    val connectionLog = ConnectionLog(sink = logSink::append)
+    /** Finds TVs for the pairing screen; only tests change it. */
+    @Volatile var discovery: DeviceDiscovery = NsdDiscovery(context, connectionLog)
+    val remoteController = RemoteController(
+        scope = appScope,
+        deviceRepository = deviceRepository,
+        identityRepository = identityRepository,
+        connector = connector,
+        discovery = discovery,
+        clientName = context.getString(R.string.app_name),
+        clientModel = Build.MODEL,
+        log = connectionLog,
+    )
+
+    val nowPlaying = NowPlayingManager(
+        scope = appScope,
+        controller = remoteController,
+        repository = AirPlayRepository(context.appDataStore, KeystoreSecretCipher()),
+        connector = connector,
+        clientName = context.getString(R.string.app_name),
+        log = connectionLog,
+        coverDownloads = settingsRepository.settings.map { it.coverDownloads },
+        fetchImage = Images::fetch,
+        port = { airPlayPort },
+    )
+
+    /** The decoded cover of what plays. */
+    val cover: StateFlow<Bitmap?> = nowPlaying.state.map { it.artwork }.distinctUntilChanged { old, new -> old === new }
+        .map { artwork -> withContext(Dispatchers.Default) { artwork?.let { Images.decode(it.image) } } }
+        .stateIn(appScope, SharingStarted.Eagerly, null)
+
+    val widgetContent: Flow<WidgetContent> = combine(
+        // Media events arrive far more often than the widget should be redrawn.
+        remoteController.state.distinctUntilChanged { old, new ->
+            old.device?.name == new.device?.name && old.connection == new.connection && old.wakingTv == new.wakingTv
+        },
+        appsRepository.library,
+        settingsRepository.settings.map { Triple(it.widgetColorWay ?: it.colorWay, it.widgetOpacity, it.widgetShowsPlaying) }.distinctUntilChanged(),
+        nowPlaying.state.map { it.playing }.distinctUntilChanged { old, new -> old?.appearance == new?.appearance },
+        cover.map { image -> image?.let { Images.thumbnail(it, WIDGET_ART_PX) } },
+    ) { state, library, (colorWay, opacity, showPlaying), playing, art ->
+        WidgetContent(state, library, colorWay, opacity, playing?.headline, playing?.detail ?: playing?.appName, art.takeIf { playing != null }, showPlaying)
+    }
+
+    /** Fetches the TV's app list and stores it. An empty reply is not stored: it would wipe a good list. */
+    suspend fun refreshApps() {
+        val apps = remoteController.fetchApps()
+        if (apps.isNotEmpty()) appsRepository.setApps(apps)
+    }
+
+    /** What the app itself asks before turning a sleeping TV on; the answer is [wakeAndOpen] or [dismissWake]. */
+    data class WakeQuestion(val id: String, val readiness: Readiness)
+
+    private val _wakeQuestion = MutableStateFlow<WakeQuestion?>(null)
+    val wakeQuestion: StateFlow<WakeQuestion?> = _wakeQuestion
+
+    fun dismissWake() {
+        _wakeQuestion.value = null
+    }
+
+    suspend fun readiness(): Readiness = remoteController.readiness()
+
+    /** Opens an app or a saved title on the TV, or asks first when the TV sleeps. For the app's own screens. */
+    fun open(id: String) {
+        appScope.launch {
+            val ready = readiness()
+            if (ready == Readiness.AWAKE) report(send(id)) else _wakeQuestion.value = WakeQuestion(id, ready)
+        }
+    }
+
+    /** Opens an app or a saved title on a TV known to be awake. */
+    fun openNow(id: String) {
+        appScope.launch { report(send(id)) }
+    }
+
+    fun wakeAndOpen(id: String) {
+        dismissWake()
+        appScope.launch { report(afterWaking { send(id) }) }
+    }
+
+    /** Turns the TV on, then runs [send]; a refusal right after waking gets one more try on a new session. */
+    suspend fun afterWaking(send: suspend () -> LinkResult): LinkResult {
+        if (!remoteController.wakeAndSettle()) return LinkResult.UNREACHABLE
+        val first = send()
+        if (first != LinkResult.REFUSED) return first
+        remoteController.reconnect()
+        return send()
+    }
+
+    private suspend fun send(id: String): LinkResult {
+        val link = if (TvLink.isLink(id)) TvLink.find(id) else null
+        return if (link != null) openLink(link) else remoteController.openApp(id)
+    }
+
+    private suspend fun report(result: LinkResult) {
+        val problem = when (result) {
+            LinkResult.OPENED -> return
+            LinkResult.REFUSED -> R.string.link_refused_short
+            LinkResult.UNREACHABLE -> R.string.widget_unreachable
+        }
+        withContext(Dispatchers.Main) { Toast.makeText(context.applicationContext, problem, Toast.LENGTH_LONG).show() }
+    }
+
+    suspend fun openLink(link: TvLink): LinkResult =
+        remoteController.openLink(link.formsFrom(appsRepository.linkForm(link.service).first()), settingsRepository.settings.first().answerPrompt)
+
+    /** For a link the TV took but its app did not understand: tries the next form and keeps to it from now on. */
+    suspend fun openLinkAnotherWay(link: TvLink): LinkResult {
+        appsRepository.setLinkForm(link.service, (appsRepository.linkForm(link.service).first() + 1) % link.forms.size)
+        return openLink(link)
+    }
+
+    private companion object {
+        const val WIDGET_ART_PX = 240
+    }
+}
+
+class RemoteApp : Application() {
+
+    lateinit var container: AppContainer
+        private set
+
+    private val foreground = MutableStateFlow(false)
+
+    @OptIn(UnstableApi::class)
+    @kotlin.OptIn(FlowPreview::class)
+    override fun onCreate() {
+        super.onCreate()
+        // A process killed while the media notification was detached (paused TV) leaves it behind; it is stale by now.
+        getSystemService(NotificationManager::class.java)?.cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        container = AppContainer(this)
+        container.connectionLog.log {
+            "app start: ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE}, code ${BuildConfig.VERSION_CODE}) on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}"
+        }
+        container.appScope.launch { runCatching { container.settingsRepository.removeRetiredData() } }
+        container.appScope.launch {
+            combine(container.remoteController.state, container.settingsRepository.settings, foreground) { state, settings, visible ->
+                visible && settings.mediaNotificationEnabled && state.connection == ConnectionState.Ready && state.media.playState != PlayState.INACTIVE
+            }.distinctUntilChanged().collect { wanted ->
+                // A plain start while the app is visible: Media3 raises the service to the foreground itself once the
+                // TV is playing, and a paused TV would never satisfy startForegroundService's deadline.
+                if (wanted) {
+                    runCatching { startService(Intent(this@RemoteApp, RemoteMediaService::class.java)) }
+                        .onSuccess { container.connectionLog.log { "media service started" } }
+                        .onFailure { container.connectionLog.log { "media service start failed: $it" } }
+                }
+            }
+        }
+        container.appScope.launch {
+            container.remoteController.state.map { it.wakeUpPending }.distinctUntilChanged().collect { pending ->
+                // Started at the power tap that may wake the TV, while the app is still on screen; it stops itself at the end.
+                if (pending) {
+                    runCatching { startForegroundService(Intent(this@RemoteApp, WakeService::class.java)) }
+                        .onFailure { container.connectionLog.log { "wake service start failed: $it" } }
+                }
+            }
+        }
+        container.appScope.launch {
+            container.widgetContent.debounce(WIDGET_DEBOUNCE_MS).collect { content ->
+                runCatching { RemoteWidget.update(this@RemoteApp, content) }
+                    .onFailure { container.connectionLog.log { "widget update failed: $it" } }
+            }
+        }
+        container.appScope.launch {
+            container.appsRepository.library.map { it.quickPicks(2) }.distinctUntilChanged().collect {
+                runCatching { Shortcuts.publish(this@RemoteApp, container.appsRepository.library.first()) }
+                    .onFailure { container.connectionLog.log { "shortcut update failed: $it" } }
+            }
+        }
+        container.appScope.launch {
+            // Once per process is enough: apps are rarely installed, and the Apps screen refreshes on its own.
+            container.remoteController.state.first { it.connection == ConnectionState.Ready }
+            try {
+                container.refreshApps()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                container.connectionLog.log { "app list failed: $e" }
+            }
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                foreground.value = true
+                container.remoteController.onAppForeground()
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                foreground.value = false
+                container.appScope.launch {
+                    val keepAlive = container.settingsRepository.settings.first().mediaNotificationEnabled
+                    container.remoteController.onAppBackground(keepAlive)
+                }
+            }
+        })
+    }
+
+    private companion object {
+        const val WIDGET_DEBOUNCE_MS = 200L
+    }
+}
+
+val Context.appContainer: AppContainer
+    get() = (applicationContext as RemoteApp).container

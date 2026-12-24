@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One wide row. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="horizontal"
+    android:padding="5dp">
+    <ImageButton
+        android:id="@+id/widget_back"
+        style="@style/WidgetButton"
+        android:contentDescription="@string/cd_back"
+        android:src="@drawable/ic_back" />
+    <ImageButton
+        android:id="@+id/widget_home"
+        style="@style/WidgetButton"
+        android:contentDescription="@string/cd_home"
+        android:src="@drawable/ic_home" />
+    <ImageButton
+        android:id="@+id/widget_play"
+        style="@style/WidgetButton.Main"
+        android:contentDescription="@string/cd_play_pause"
+        android:src="@drawable/ic_play_pause" />
+    <ImageButton
+        android:id="@+id/widget_mic"
+        style="@style/WidgetButton"
+        android:contentDescription="@string/cd_voice"
+        android:src="@drawable/ic_mic" />
+    <LinearLayout
+        android:id="@+id/widget_volume"
+        style="@style/WidgetVolume"
+        android:layout_weight="2">
+        <ImageButton
+            android:id="@+id/widget_volume_down"
+            style="@style/WidgetBare"
+            android:contentDescription="@string/cd_volume_down"
+            android:src="@drawable/ic_volume_down" />
+        <ImageButton
+            android:id="@+id/widget_volume_up"
+            style="@style/WidgetBare"
+            android:contentDescription="@string/cd_volume_up"
+            android:src="@drawable/ic_volume_up" />
+    </LinearLayout>
+</LinearLayout>
