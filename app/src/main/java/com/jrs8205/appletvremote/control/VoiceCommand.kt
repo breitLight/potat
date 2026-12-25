@@ -31,17 +31,26 @@ object VoiceCommandParser {
         return results.firstOrNull { it is VoiceResult.Understood && it.command !is VoiceCommand.Search }
             ?: results.firstOrNull { it is VoiceResult.Understood }
             ?: results.firstOrNull { it is VoiceResult.AppNotFound }
+            ?: guesses.firstNotNullOfOrNull(::title)?.let { VoiceResult.Understood(VoiceCommand.Search(it)) }
             ?: VoiceResult.NotUnderstood
     }
 
+    private val unfinished = Regex("^(?:(?:the )?volume(?: \\S+)?|open|launch|start|go to|switch to|search|search for|find|look for|look up|type|write|watch|please)$")
+
+    /** What is no command is taken for the name of something to watch, unless it is the beginning of a command. */
+    private fun title(spoken: String): String? = tidy(spoken).removePrefix("please ").removePrefix("Please ").takeIf { it.isNotEmpty() && !unfinished.matches(it.lowercase()) }
+
+    private fun tidy(spoken: String): String = spoken.trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
+
     private fun parseOne(spoken: String, apps: List<TvApp>): VoiceResult {
-        val original = spoken.trim().trimEnd('.', '!', '?').replace(Regex("\\s+"), " ")
+        val original = tidy(spoken)
         val text = original.lowercase().removePrefix("please ").removeSuffix(" please").trim()
         if (text.isEmpty()) return VoiceResult.NotUnderstood
         fixed(text)?.let { return VoiceResult.Understood(it) }
         volume(text)?.let { return VoiceResult.Understood(it) }
         skip(text)?.let { return VoiceResult.Understood(it) }
         direction(text)?.let { return VoiceResult.Understood(it) }
+        if (unfinished.matches(text)) return VoiceResult.NotUnderstood
 
         after(original, "open", "launch", "start", "go to", "switch to")?.let { name ->
             val app = findApp(name, apps) ?: return VoiceResult.AppNotFound(name)

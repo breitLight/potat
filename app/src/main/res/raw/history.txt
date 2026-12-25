@@ -1,2 +1,6 @@
+1.0.1
+Sharing a link now takes you straight to the remote, so you can pick a profile on the TV. A note there offers to open the title again or save it.
+Voice: just say the name of a show to search for it.
+
 1.0.0
 The first version on Google Play.

@@ -3,6 +3,7 @@ package com.jrs8205.appletvremote.share
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,8 +33,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import com.jrs8205.appletvremote.AppContainer
 import com.jrs8205.appletvremote.MainActivity
 import com.jrs8205.appletvremote.R
@@ -49,8 +53,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Opens a link shared from another app on the TV and offers to save it. Any app can start this, so it only
- * ever passes on what [TvLink] recognises. Within the app it also adds a title by hand and renames one.
+ * Opens a link shared from another app on the TV and moves on to the remote, where [SharedTitleBar] offers to
+ * save it. Any app can start this, so it only ever passes on what [TvLink] recognises. Within the app it also
+ * adds a title by hand and renames one.
  */
 class ShareActivity : ComponentActivity() {
 
@@ -66,9 +71,21 @@ class ShareActivity : ComponentActivity() {
         setContent {
             val settings by appContainer.settingsRepository.settings.collectAsStateWithLifecycle(Settings())
             AppTheme(settings.colorWay) {
-                ShareDialog(appContainer, link, name.orEmpty(), openNow = shared && savedInstanceState == null, onClose = ::finish)
+                if (shared && link != null) {
+                    SendDialog(appContainer, link, name.orEmpty(), openNow = savedInstanceState == null, onRemote = ::showRemote, onClose = ::finish)
+                } else {
+                    ShareDialog(appContainer, link, name.orEmpty(), nothingShared = shared, onClose = ::finish)
+                }
             }
         }
+    }
+
+    private fun showRemote() {
+        startActivity(
+            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_REMOTE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
     }
 
     companion object {
@@ -82,42 +99,114 @@ class ShareActivity : ComponentActivity() {
 
 private enum class Status { NONE, OPENING, OPENED, REFUSED, UNREACHABLE, NOT_PAIRED, SAVED, ASLEEP, NO_ANSWER, WAKING }
 
+private fun outcome(result: LinkResult) = when (result) {
+    LinkResult.OPENED -> Status.OPENED
+    LinkResult.REFUSED -> Status.REFUSED
+    LinkResult.UNREACHABLE -> Status.UNREACHABLE
+}
+
+private suspend fun AppContainer.open(link: TvLink, anotherWay: Boolean = false): Status =
+    if (deviceRepository.device.first() == null) {
+        Status.NOT_PAIRED
+    } else {
+        when (readiness()) {
+            Readiness.AWAKE -> outcome(if (anotherWay) openLinkAnotherWay(link) else openLink(link))
+            Readiness.ASLEEP -> Status.ASLEEP
+            Readiness.UNREACHABLE -> Status.NO_ANSWER
+        }
+    }
+
+@StringRes
+private fun serviceName(link: TvLink?): Int = when (link?.service) {
+    TvLink.Service.YOUTUBE -> R.string.share_youtube
+    TvLink.Service.PLEX -> R.string.share_plex
+    else -> R.string.share_other
+}
+
+/** Sends a shared link. It stays only for a question or a problem; otherwise the remote takes its place. */
 @Composable
-private fun ShareDialog(container: AppContainer, given: TvLink?, givenName: String, openNow: Boolean, onClose: () -> Unit) {
+private fun SendDialog(container: AppContainer, link: TvLink, name: String, openNow: Boolean, onRemote: () -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val title = name.ifEmpty { stringResource(serviceName(link)) }
+    var status by rememberSaveable { mutableStateOf(Status.NONE) }
+
+    fun open() {
+        status = Status.OPENING
+        scope.launch {
+            val result = container.open(link)
+            if (result == Status.OPENED) {
+                container.offerShared(AppContainer.SharedTitle(link, title, LinkResult.OPENED))
+                // Somebody who has gone elsewhere meanwhile is not pulled away from there.
+                lifecycle.withResumed(onRemote)
+            } else {
+                status = result
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        when {
+            openNow -> open()
+            // Turned while the link was being sent: its answer went to the old screen.
+            status.busy -> status = Status.NONE
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatusText(status)
+                if (status == Status.REFUSED) PlexCatalogHint(link)
+            }
+        },
+        confirmButton = {
+            when (status) {
+                Status.OPENING -> Unit
+                Status.NOT_PAIRED -> Button(onClick = onRemote) { Text(stringResource(R.string.share_pair)) }
+                Status.ASLEEP, Status.NO_ANSWER -> Button(onClick = { container.wakeAndOpenShared(link, title); onRemote() }) { Text(stringResource(R.string.wake_confirm)) }
+                else -> Button(onClick = ::open) { Text(stringResource(R.string.share_open)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.share_close)) } },
+    )
+}
+
+@Composable
+private fun StatusText(status: Status) {
+    message(status)?.let { (text, problem) ->
+        Text(
+            stringResource(text),
+            color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            // A screen reader says what became of the link without being asked.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+@Composable
+private fun PlexCatalogHint(link: TvLink?) {
+    if (link?.service == TvLink.Service.PLEX && "watch.plex.tv" in link.id) {
+        Text(stringResource(R.string.share_plex_catalog), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun ShareDialog(container: AppContainer, given: TvLink?, givenName: String, nothingShared: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var typed by rememberSaveable { mutableStateOf("") }
     val link = given ?: remember(typed) { TvLink.find(typed) }
     var name by rememberSaveable { mutableStateOf(givenName) }
     var status by rememberSaveable { mutableStateOf(Status.NONE) }
-    val service = stringResource(
-        when (link?.service) {
-            TvLink.Service.YOUTUBE -> R.string.share_youtube
-            TvLink.Service.PLEX -> R.string.share_plex
-            else -> R.string.share_other
-        },
-    )
-
-    fun outcome(result: LinkResult) = when (result) {
-        LinkResult.OPENED -> Status.OPENED
-        LinkResult.REFUSED -> Status.REFUSED
-        LinkResult.UNREACHABLE -> Status.UNREACHABLE
-    }
+    val service = stringResource(serviceName(link))
 
     fun open(anotherWay: Boolean = false) {
         val target = link ?: return
         status = Status.OPENING
-        scope.launch {
-            status = if (container.deviceRepository.device.first() == null) {
-                Status.NOT_PAIRED
-            } else {
-                when (container.readiness()) {
-                    Readiness.AWAKE -> outcome(if (anotherWay) container.openLinkAnotherWay(target) else container.openLink(target))
-                    Readiness.ASLEEP -> Status.ASLEEP
-                    Readiness.UNREACHABLE -> Status.NO_ANSWER
-                }
-            }
-        }
+        scope.launch { status = container.open(target, anotherWay) }
     }
 
     fun wake() {
@@ -126,13 +215,8 @@ private fun ShareDialog(container: AppContainer, given: TvLink?, givenName: Stri
         scope.launch { status = outcome(container.afterWaking { container.openLink(target) }) }
     }
 
-    LaunchedEffect(Unit) {
-        when {
-            openNow -> open()
-            // Turned while a link was being sent: its answer went to the old screen.
-            status.busy -> status = Status.NONE
-        }
-    }
+    // Turned while a link was being sent: its answer went to the old screen.
+    LaunchedEffect(Unit) { if (status.busy) status = Status.NONE }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -140,7 +224,7 @@ private fun ShareDialog(container: AppContainer, given: TvLink?, givenName: Stri
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (given == null) {
-                    if (openNow) Text(stringResource(R.string.share_nothing))
+                    if (nothingShared) Text(stringResource(R.string.share_nothing))
                     OutlinedTextField(
                         typed,
                         onValueChange = { typed = it; status = Status.NONE },
@@ -158,17 +242,8 @@ private fun ShareDialog(container: AppContainer, given: TvLink?, givenName: Stri
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                message(status)?.let { (text, problem) ->
-                    Text(
-                        stringResource(text),
-                        color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        // A screen reader says what became of the link without being asked.
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                if (link?.service == TvLink.Service.PLEX && "watch.plex.tv" in link.id) {
-                    Text(stringResource(R.string.share_plex_catalog), style = MaterialTheme.typography.bodySmall)
-                }
+                StatusText(status)
+                PlexCatalogHint(link)
                 // Both stay in place while a link is on its way, so the sheet does not change size under a finger.
                 if (link != null) Column {
                     val flush = PaddingValues(horizontal = 0.dp, vertical = 8.dp)

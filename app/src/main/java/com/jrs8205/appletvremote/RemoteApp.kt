@@ -168,6 +168,22 @@ class AppContainer(private val context: Context) {
         return send()
     }
 
+    /** A link another app shared, once the TV has answered: what the remote then offers to open again or save. */
+    data class SharedTitle(val link: TvLink, val name: String, val result: LinkResult)
+
+    private val _sharedTitle = MutableStateFlow<SharedTitle?>(null)
+    val sharedTitle: StateFlow<SharedTitle?> = _sharedTitle
+
+    fun offerShared(title: SharedTitle?) {
+        _sharedTitle.value = title
+    }
+
+    /** Runs on without the share sheet, so the remote is in reach should the TV stop at its choice of profiles. */
+    fun wakeAndOpenShared(link: TvLink, name: String) {
+        offerShared(null)
+        appScope.launch { offerShared(SharedTitle(link, name, afterWaking { openLink(link) })) }
+    }
+
     private suspend fun send(id: String): LinkResult {
         val link = if (TvLink.isLink(id)) TvLink.find(id) else null
         return if (link != null) openLink(link) else remoteController.openApp(id)

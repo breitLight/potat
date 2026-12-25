@@ -180,6 +180,7 @@
     <string name="share_open">Open on the TV</string>
     <string name="share_open_again">Open again</string>
     <string name="share_save">Save</string>
+    <string name="share_more">More</string>
     <string name="share_saved">Saved. Find it under Apps.</string>
     <string name="share_close">Close</string>
     <string name="share_opening">Opening on the TV…</string>
@@ -213,7 +214,7 @@
     <string name="settings_ready_hint">The next tap is instant while the connection is open. A notification shows during that time.</string>
     <string name="settings_minutes">%1$d min</string>
 
-    <string name="voice_prompt">Try “open Netflix”, “pause” or “skip ahead 30 seconds”</string>
+    <string name="voice_prompt">Say the name of a show, “open Netflix” or “pause”</string>
     <string name="voice_unavailable">This phone has no speech recognition app.</string>
     <string name="voice_app_not_found">No app called %1$s on the TV</string>
     <string name="voice_not_understood">Did not understand “%1$s”</string>

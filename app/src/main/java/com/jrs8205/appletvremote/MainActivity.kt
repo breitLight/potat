@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.jrs8205.appletvremote.protocol.companion.HidButton
+import com.jrs8205.appletvremote.share.SharedTitleBar
 import com.jrs8205.appletvremote.ui.RootViewModel
 import com.jrs8205.appletvremote.ui.Screen
 import com.jrs8205.appletvremote.ui.WakeDialog
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = canGoBack, onBack = goBack)
                 val wake by appContainer.wakeQuestion.collectAsStateWithLifecycle()
                 wake?.let { question -> WakeDialog(question.readiness, onConfirm = { appContainer.wakeAndOpen(question.id) }, onDismiss = appContainer::dismissWake) }
+                val shared by appContainer.sharedTitle.collectAsStateWithLifecycle()
                 WithHaptics(settings.hapticStrength) { Surface(modifier = Modifier.fillMaxSize()) {
                     when (screen) {
                         Screen.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -139,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         Screen.HISTORY -> TextScreen(R.string.settings_history, listOf(R.raw.history), onBack = { rootViewModel.back() })
                         Screen.HID_PROBE -> HidProbeScreen(onPress = remoteViewModel::press, onBack = { rootViewModel.back() })
                     }
+                    shared?.takeIf { screen == Screen.REMOTE }?.let { SharedTitleBar(appContainer, it) }
                 } }
             }
         }
@@ -151,6 +154,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openRequestedScreen(intent: Intent) {
         when (intent.getStringExtra(EXTRA_SCREEN)) {
+            SCREEN_REMOTE -> rootViewModel.clearOverlays()
             SCREEN_APPS -> rootViewModel.openApps()
             SCREEN_SETTINGS -> rootViewModel.openSettings()
             SCREEN_PRIVACY -> rootViewModel.openPrivacy()
@@ -198,6 +202,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SCREEN = "com.jrs8205.appletvremote.extra.SCREEN"
+        const val SCREEN_REMOTE = "remote"
         const val SCREEN_APPS = "apps"
         const val SCREEN_SETTINGS = "settings"
         const val SCREEN_PRIVACY = "privacy"

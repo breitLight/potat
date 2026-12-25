@@ -90,9 +90,19 @@ class VoiceCommandParserTest {
     }
 
     @Test
-    fun nonsenseIsRefused() {
-        assertEquals(VoiceResult.NotUnderstood, parse("what a lovely day"))
-        assertEquals(VoiceResult.NotUnderstood, parse("music video"))
+    fun aBareTitleIsSearchedFor() {
+        check("Bob's Burgers", VoiceCommand.Search("Bob's Burgers"))
+        check("The Bear.", VoiceCommand.Search("The Bear"))
+        // Not a request for the Music app.
+        check("music video", VoiceCommand.Search("music video"))
+        assertEquals("the likeliest guess", VoiceResult.Understood(VoiceCommand.Search("Bob's Burgers")), parse("Bob's Burgers", "Bobs burger"))
+        assertEquals("a command wins", VoiceResult.Understood(VoiceCommand.SetPlaying(false)), parse("Paws", "pause"))
+        assertEquals("an app the TV lacks is not a title", VoiceResult.AppNotFound("Hulu"), parse("open Hulu", "Hulu"))
+    }
+
+    @Test
+    fun anUnfinishedCommandIsRefused() {
+        for (words in listOf("open", "search for", "Search", "type", "watch", "please")) assertEquals(words, VoiceResult.NotUnderstood, parse(words))
         assertEquals(VoiceResult.NotUnderstood, parse(""))
         assertEquals(VoiceResult.NotUnderstood, parse())
     }

@@ -481,7 +481,7 @@ class OnDeviceTest {
             waitFor("Sent to the TV.")
             Thread.sleep(2_000)
             shot("store_share")
-            tapText("Close")
+            container.offerShared(null)
         } finally {
             withContext(NonCancellable) {
                 container.nowPlaying.endSetup()
@@ -510,7 +510,9 @@ class OnDeviceTest {
     fun aSharedLinkOpensOnTheTvAndCanBeSaved() = waiting(limitMs = 300_000) {
         val saved = "youtube://www.youtube.com/watch?v=aqz-KE-bpKQ"
         // From outside the app, as YouTube does it, through the declared filter rather than the class name.
-        shell("am start -a android.intent.action.SEND -t text/plain -p ${context.packageName} --es android.intent.extra.TEXT https://youtu.be/aqz-KE-bpKQ?si=abc --es android.intent.extra.SUBJECT Bunny")
+        fun share() = shell("am start -a android.intent.action.SEND -t text/plain -p ${context.packageName} --es android.intent.extra.TEXT https://youtu.be/aqz-KE-bpKQ?si=abc --es android.intent.extra.SUBJECT Bunny")
+        fun launches() = tv.messages.count { it.name == "_launchApp" }
+        share()
         assertEquals(mapOf("_urlS" to saved), tv.awaitMessage("_launchApp", timeoutMs = 30_000).content)
         waitFor("Sent to the TV.")
         for (seconds in listOf(1, 2, 4)) {
@@ -518,36 +520,51 @@ class OnDeviceTest {
             shot("share_opened_$seconds")
         }
         try {
+            // The remote is there; the note covers the TV's name but not the buttons.
+            waitFor("Keyboard")
+            tapText("Open again")
+            tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 1)
             tapText("Save")
+            assertEquals(listOf(TvApp(saved, "Bunny")), container.appsRepository.library.first { it.titles.isNotEmpty() }.titles)
+            assertNull(container.sharedTitle.value)
             Thread.sleep(1_500)
             shot("share_saved")
-            waitFor("Saved. Find it under Apps.")
-            assertEquals(listOf(TvApp(saved, "Bunny")), container.appsRepository.library.first { it.titles.isNotEmpty() }.titles)
+
+            // Shared once more, there is nothing left to save, and the full sheet is a tap away.
+            share()
+            tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 2)
+            waitFor("More")
+            assertNull(find("Save"))
+            tapText("More")
             tapText("Open on the TV")
-            tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 1)
+            tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 3)
             waitFor("Sent to the TV.")
             tapText("Wrong title? Try another way")
-            assertEquals(mapOf("_urlS" to "youtube://watch/aqz-KE-bpKQ"), tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 2).content)
+            assertEquals(mapOf("_urlS" to "youtube://watch/aqz-KE-bpKQ"), tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 4).content)
             waitFor("Sent to the TV.")
+            tapText("Close")
 
             assertTrue("the TV's question is answered", tv.messages.any { it.name == "_hidC" && it.content["_hidC"] == HidButton.SELECT.code.toLong() })
 
             // Asleep, the TV is only turned on after a yes.
             sleep()
-            val sent = tv.messages.count { it.name == "_launchApp" }
-            tapText("Open again")
+            val sent = launches()
+            share()
             waitFor("The TV is asleep.")
             Thread.sleep(1_000)
             shot("share_asleep")
-            assertEquals(sent, tv.messages.count { it.name == "_launchApp" })
+            assertEquals(sent, launches())
             tapText("Turn on and open")
+            // The remote does not wait for the TV.
+            waitFor("Keyboard")
             awaitPress(HidButton.WAKE)
             tv.awaitMessage("_launchApp", timeoutMs = 30_000, skip = sent)
             waitFor("Sent to the TV.")
+            container.offerShared(null)
 
             // The TV says no.
             tv.errorFor = mapOf("_launchApp" to "Open URL failed")
-            tapText("Open again")
+            share()
             waitFor("The TV would not open this link. The app may not be installed there, or it does not take links like this one.")
             Thread.sleep(3_000)
             shot("share_refused")
@@ -580,6 +597,7 @@ class OnDeviceTest {
         } finally {
             withContext(NonCancellable) {
                 tv.errorFor = emptyMap()
+                container.offerShared(null)
                 container.appsRepository.removeTitle(saved)
                 container.appsRepository.setLinkForm(TvLink.Service.YOUTUBE, 0)
             }
