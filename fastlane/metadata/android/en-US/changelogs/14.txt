@@ -1,0 +1,8 @@
+Search Plex on the TV: hold Plex under Apps, or say “search Plex for” and a title.
+The pad stays put when a title starts to play.
+Widgets have larger buttons.
+Pause and skip in the now playing view. Mute is harder to hit by accident.
+Choose which apps show on the remote.
+Better with large text and screen readers.
+Opening a link no longer types a stray letter on the TV.
+A plum icon; the old one is in Settings.

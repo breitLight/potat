@@ -16,9 +16,8 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">3dp</item>
         <item name="android:background">@drawable/widget_chip</item>
-        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foreground">@drawable/widget_edge_button</item>
         <item name="android:foregroundTint">@color/widget_edge</item>
         <item name="android:scaleType">center</item>
         <item name="android:tint">@color/widget_on_button</item>
@@ -29,10 +28,10 @@
     </style>
     <!-- Beside the round pad, where a square has room left. -->
     <style name="WidgetCorner">
-        <item name="android:layout_width">38dp</item>
-        <item name="android:layout_height">38dp</item>
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
         <item name="android:background">@drawable/widget_chip</item>
-        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foreground">@drawable/widget_edge_button</item>
         <item name="android:foregroundTint">@color/widget_edge</item>
         <item name="android:scaleType">center</item>
         <item name="android:tint">@color/widget_on_button</item>
@@ -46,17 +45,16 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">3dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:background">@drawable/widget_chip</item>
-        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foreground">@drawable/widget_edge_button</item>
         <item name="android:foregroundTint">@color/widget_edge</item>
     </style>
     <style name="WidgetBare">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:background">@drawable/widget_touch</item>
+        <item name="android:background">@drawable/widget_touch_bar</item>
         <item name="android:scaleType">center</item>
         <item name="android:tint">@color/widget_on_button</item>
     </style>
@@ -64,9 +62,8 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">3dp</item>
         <item name="android:background">@drawable/widget_chip</item>
-        <item name="android:foreground">@drawable/widget_edge_round</item>
+        <item name="android:foreground">@drawable/widget_edge_button</item>
         <item name="android:foregroundTint">@color/widget_edge</item>
         <item name="android:ellipsize">end</item>
         <item name="android:fontFamily">sans-serif-medium</item>
@@ -75,9 +72,15 @@
         <item name="android:paddingHorizontal">4dp</item>
         <item name="android:textColor">@color/widget_on_button</item>
         <item name="android:textSize">13sp</item>
+        <!-- A long name, or a large text size, shrinks the name before it is cut. -->
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">10dp</item>
+        <item name="android:autoSizeMaxTextSize">13sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
     </style>
     <style name="WidgetChip.Small">
         <item name="android:textSize">12sp</item>
+        <item name="android:autoSizeMaxTextSize">12sp</item>
     </style>
     <style name="WidgetName">
         <item name="android:layout_width">match_parent</item>

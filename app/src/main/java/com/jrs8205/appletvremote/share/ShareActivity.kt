@@ -3,10 +3,10 @@ package com.jrs8205.appletvremote.share
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,10 +81,7 @@ class ShareActivity : ComponentActivity() {
     }
 
     private fun showRemote() {
-        startActivity(
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_REMOTE)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-        )
+        startActivity(MainActivity.remote(this))
         finish()
     }
 
@@ -157,7 +154,7 @@ private fun SendDialog(container: AppContainer, link: TvLink, name: String, open
         onDismissRequest = onClose,
         title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusText(status)
                 if (status == Status.REFUSED) PlexCatalogHint(link)
             }

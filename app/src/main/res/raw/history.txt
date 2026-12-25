@@ -1,3 +1,12 @@
+1.0.2
+Search Plex on the TV: hold Plex under Apps, or say “search Plex for” and a title. The search can have its own icon on the home screen.
+Opening a link no longer types a stray letter into a search on the TV.
+The pad stays put when a title starts to play.
+Widgets have larger buttons, and app names shrink to fit.
+Pause and skip in the now playing view. Mute is harder to hit by accident.
+Settings: choose which apps show on the remote. The TV comes first.
+Better with large text and screen readers. The icon is now plum; the old one is in Settings.
+
 1.0.1
 Sharing a link now takes you straight to the remote, so you can pick a profile on the TV. A note there offers to open the title again or save it.
 Voice: just say the name of a show to search for it.

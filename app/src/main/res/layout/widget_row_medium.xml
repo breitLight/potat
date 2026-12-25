@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="horizontal"
-    android:padding="5dp">
+    android:padding="2dp">
     <ImageButton
         android:id="@+id/widget_back"
         style="@style/WidgetButton"

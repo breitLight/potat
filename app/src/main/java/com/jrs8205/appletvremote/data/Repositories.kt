@@ -17,6 +17,9 @@ val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = 
 
 enum class NavigationMode { TOUCHPAD, SWIPE, DPAD }
 
+/** The apps in a row on the remote: the starred ones, with well-known ones in the places left over, only the starred ones, or none. */
+enum class AppButtons { SUGGESTED, STARRED, OFF }
+
 data class Settings(
     val navigationMode: NavigationMode = NavigationMode.TOUCHPAD,
     val useHardwareVolumeButtons: Boolean = true,
@@ -40,6 +43,7 @@ data class Settings(
     val nowPlayingOfferDismissed: Boolean = false,
     /** Whether covers may be fetched from the web address an app on the TV names; null until the user has been asked. */
     val coverDownloads: Boolean? = null,
+    val appButtons: AppButtons = AppButtons.SUGGESTED,
 ) {
     val hapticsEnabled: Boolean get() = hapticStrength != HapticStrength.OFF
 }
@@ -65,6 +69,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             widgetShowsPlaying = prefs[WIDGET_SHOWS_PLAYING] ?: true,
             nowPlayingOfferDismissed = prefs[NOW_PLAYING_OFFER_DISMISSED] ?: false,
             coverDownloads = prefs[COVER_DOWNLOADS],
+            appButtons = AppButtons.entries.firstOrNull { it.name == prefs[APP_BUTTONS] } ?: AppButtons.SUGGESTED,
         )
     }
 
@@ -73,6 +78,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setSkipForwardSeconds(seconds: Int) = dataStore.edit { it[SKIP_FORWARD] = seconds }
     suspend fun setSkipBackwardSeconds(seconds: Int) = dataStore.edit { it[SKIP_BACKWARD] = seconds }
     suspend fun setHapticStrength(strength: HapticStrength) = dataStore.edit { it[HAPTIC_STRENGTH] = strength.name }
+    suspend fun setAppButtons(which: AppButtons) = dataStore.edit { it[APP_BUTTONS] = which.name }
     suspend fun setAnswerPrompt(enabled: Boolean) = dataStore.edit { it[ANSWER_PROMPT] = enabled }
     suspend fun setMediaNotificationEnabled(enabled: Boolean) = dataStore.edit { it[MEDIA_NOTIFICATION] = enabled }
     suspend fun setOnboardingSeen() = dataStore.edit { it[ONBOARDING_SEEN] = true }
@@ -94,6 +100,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val SKIP_FORWARD = intPreferencesKey("skip_forward_seconds")
         val SKIP_BACKWARD = intPreferencesKey("skip_backward_seconds")
         val HAPTIC_STRENGTH = stringPreferencesKey("haptic_strength")
+        val APP_BUTTONS = stringPreferencesKey("app_buttons")
         val ANSWER_PROMPT = booleanPreferencesKey("answer_prompt")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val MEDIA_NOTIFICATION = booleanPreferencesKey("media_notification_enabled")

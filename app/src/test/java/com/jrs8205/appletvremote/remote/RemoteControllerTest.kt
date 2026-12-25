@@ -1,11 +1,5 @@
 package com.jrs8205.appletvremote.remote
 
-import com.dd.plist.BinaryPropertyListWriter
-import com.dd.plist.NSArray
-import com.dd.plist.NSData
-import com.dd.plist.NSDictionary
-import com.dd.plist.NSString
-import com.dd.plist.UID
 import com.jrs8205.appletvremote.control.LinkResult
 import com.jrs8205.appletvremote.control.TvApp
 import com.jrs8205.appletvremote.data.DeviceRepository
@@ -29,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -73,6 +68,9 @@ class RemoteControllerTest {
         statusMs = 300,
         settleMs = 20,
         promptMs = 50,
+        appSearchMs = 1_500,
+        appSearchOpenMs = 20,
+        keyboardQuietMs = 20,
     )
     private val controller = RemoteController(
         scope = scope,
@@ -266,13 +264,6 @@ class RemoteControllerTest {
         assertEquals(2L, up.content["_hBtS"])
     }
 
-    /** What a focused text field looks like to the app: any archive that names its session. */
-    private fun searchField(): ByteArray = NSDictionary().let { root ->
-        root.put("\$top", NSDictionary().apply { put("sessionUUID", UID("", byteArrayOf(1))) })
-        root.put("\$objects", NSArray(NSString("\$null"), NSData(ByteArray(16) { it.toByte() })))
-        BinaryPropertyListWriter.writeToArray(root)
-    }
-
     private fun presses(button: HidButton) =
         tv.messages.count { it.name == "_hidC" && it.content["_hidC"] == button.code.toLong() && it.content["_hBtS"] == 1L }
 
@@ -397,7 +388,7 @@ class RemoteControllerTest {
         tv.responder = { name, _ ->
             when (name) {
                 "_launchApp" -> { opened = true; emptyMap() }
-                "_tiStart" -> if (opened && ++polls >= 3) mapOf("_tiD" to searchField()) else emptyMap()
+                "_tiStart" -> if (opened && ++polls >= 3) mapOf("_tiD" to tv.focusedField()) else emptyMap()
                 else -> tv.defaultReply(name)
             }
         }
@@ -407,6 +398,43 @@ class RemoteControllerTest {
         assertEquals(mapOf("_bundleID" to "com.apple.TVSearch"), tv.awaitMessage("_launchApp").content)
         tv.awaitMessage("_tiC", skip = 1)
         controller.state.first { it.lastError == null }
+    }
+
+    @Test
+    fun okIsNotPressedOnATextField() = test {
+        tv.responder = { name, _ -> if (name == "_tiStart") mapOf("_tiD" to tv.focusedField()) else tv.defaultReply(name) }
+        pairWith()
+        controller.openLink(listOf("plex://search"), answerPrompt = true)
+        controller.press(HidButton.MENU)
+        tv.awaitMessage("_hidC", skip = 1)
+        assertEquals(0, presses(HidButton.SELECT))
+    }
+
+    @Test
+    fun anAppsSearchIsFilledInOnceItsFieldAppears() = test {
+        // Behind a choice of profiles: the field only comes after the user has pressed something.
+        tv.responder = { name, _ -> if (name == "_tiStart" && presses(HidButton.RIGHT) > 0) mapOf("_tiD" to tv.focusedField()) else tv.defaultReply(name) }
+        pairWith()
+        val result = scope.async { controller.searchIn("Severance", answerPrompt = true) { controller.openLink(listOf("plex://search")) } }
+        controller.state.first { it.searching }
+        while (presses(HidButton.SELECT) == 0) delay(10)
+        assertEquals(0, tv.messages.count { it.name == "_tiC" })
+        controller.press(HidButton.RIGHT)
+        assertEquals(LinkResult.OPENED, result.await())
+        assertEquals(mapOf("_urlS" to "plex://search"), tv.awaitMessage("_launchApp").content)
+        tv.awaitMessage("_tiC", skip = 1)
+        assertEquals("the question is answered once", 1, presses(HidButton.SELECT))
+        controller.state.first { !it.searching }
+    }
+
+    @Test
+    fun anAppsSearchThatDoesNotComeIsReported() = test {
+        pairWith()
+        assertNull(controller.searchIn("Severance", answerPrompt = false) { controller.openLink(listOf("plex://search")) })
+        assertEquals(0, presses(HidButton.SELECT))
+        tv.errorFor = mapOf("_launchApp" to "Open URL failed")
+        assertEquals(LinkResult.REFUSED, controller.searchIn("Severance", answerPrompt = false) { controller.openLink(listOf("plex://search")) })
+        assertEquals(0, tv.messages.count { it.name == "_tiC" })
     }
 
     @Test

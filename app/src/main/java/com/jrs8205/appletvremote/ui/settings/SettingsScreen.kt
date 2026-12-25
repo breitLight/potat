@@ -1,11 +1,5 @@
 package com.jrs8205.appletvremote.ui.settings
 
-import com.jrs8205.appletvremote.ui.StrengthHaptics
-import com.jrs8205.appletvremote.data.AppIcon
-import com.jrs8205.appletvremote.data.HapticStrength
-import androidx.core.net.toUri
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -46,20 +40,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jrs8205.appletvremote.BuildConfig
 import com.jrs8205.appletvremote.R
+import com.jrs8205.appletvremote.data.AppButtons
+import com.jrs8205.appletvremote.data.AppIcon
+import com.jrs8205.appletvremote.data.HapticStrength
 import com.jrs8205.appletvremote.data.NavigationMode
 import com.jrs8205.appletvremote.nowplaying.NowPlayingLink
 import com.jrs8205.appletvremote.quick.PlayPauseTileService
 import com.jrs8205.appletvremote.quick.RemoteWidget
 import com.jrs8205.appletvremote.quick.WidgetSettingsActivity
+import com.jrs8205.appletvremote.ui.StrengthHaptics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +98,21 @@ fun SettingsScreen(
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
         ) {
+            SectionTitle(stringResource(R.string.settings_connection))
+            ListItem(
+                headlineContent = { Text(device?.name ?: stringResource(R.string.settings_not_paired)) },
+                supportingContent = { device?.let { Text(it.host) } },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(if (device == null) R.string.settings_pair_another else R.string.settings_pair_replace)) },
+                supportingContent = { device?.let { Text(stringResource(R.string.settings_pair_replace_hint, it.name)) } },
+                modifier = Modifier.clickable(onClick = onPairAnother),
+            )
+            if (device != null) {
+                ListItem(headlineContent = { Text(stringResource(R.string.settings_unpair)) }, modifier = Modifier.clickable { confirmForget = true })
+            }
+            HorizontalDivider()
+
             SectionTitle(stringResource(R.string.settings_look))
             LookPicker(settings.colorWay, { it?.let(viewModel::setColorWay) })
             HorizontalDivider()
@@ -129,6 +145,20 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_volume_hardware_hint),
                 checked = settings.useHardwareVolumeButtons,
                 onChange = viewModel::setHardwareVolume,
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_app_buttons)) },
+                supportingContent = {
+                    ChoiceChips(AppButtons.entries, settings.appButtons, viewModel::setAppButtons) { which ->
+                        stringResource(
+                            when (which) {
+                                AppButtons.SUGGESTED -> R.string.app_buttons_suggested
+                                AppButtons.STARRED -> R.string.app_buttons_starred
+                                AppButtons.OFF -> R.string.app_buttons_off
+                            },
+                        )
+                    }
+                },
             )
             HapticRow(settings.hapticStrength) { viewModel.setHaptics(it) }
             HorizontalDivider()
@@ -165,21 +195,6 @@ fun SettingsScreen(
             HorizontalDivider()
 
             QuickAccessSection(settings.readyMinutes, viewModel::setReadyMinutes)
-            HorizontalDivider()
-
-            SectionTitle(stringResource(R.string.settings_connection))
-            ListItem(
-                headlineContent = { Text(device?.name ?: stringResource(R.string.settings_not_paired)) },
-                supportingContent = { device?.let { Text(it.host) } },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(if (device == null) R.string.settings_pair_another else R.string.settings_pair_replace)) },
-                supportingContent = { device?.let { Text(stringResource(R.string.settings_pair_replace_hint, it.name)) } },
-                modifier = Modifier.clickable(onClick = onPairAnother),
-            )
-            if (device != null) {
-                ListItem(headlineContent = { Text(stringResource(R.string.settings_unpair)) }, modifier = Modifier.clickable { confirmForget = true })
-            }
             HorizontalDivider()
 
             SectionTitle(stringResource(R.string.settings_information))

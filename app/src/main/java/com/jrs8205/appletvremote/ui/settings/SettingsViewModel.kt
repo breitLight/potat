@@ -3,6 +3,7 @@ package com.jrs8205.appletvremote.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jrs8205.appletvremote.AppContainer
+import com.jrs8205.appletvremote.data.AppButtons
 import com.jrs8205.appletvremote.data.AppIcon
 import com.jrs8205.appletvremote.data.ColorWay
 import com.jrs8205.appletvremote.data.HapticStrength
@@ -27,6 +28,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setSkipForward(seconds: Int) = viewModelScope.launch { container.settingsRepository.setSkipForwardSeconds(seconds) }
     fun setSkipBackward(seconds: Int) = viewModelScope.launch { container.settingsRepository.setSkipBackwardSeconds(seconds) }
     fun setHaptics(strength: HapticStrength) = viewModelScope.launch { container.settingsRepository.setHapticStrength(strength) }
+    fun setAppButtons(which: AppButtons) = viewModelScope.launch { container.settingsRepository.setAppButtons(which) }
     fun setAnswerPrompt(enabled: Boolean) = viewModelScope.launch { container.settingsRepository.setAnswerPrompt(enabled) }
     fun setMediaNotification(enabled: Boolean) = viewModelScope.launch { container.settingsRepository.setMediaNotificationEnabled(enabled) }
     fun setReadyMinutes(minutes: Int) = viewModelScope.launch { container.settingsRepository.setReadyMinutes(minutes) }

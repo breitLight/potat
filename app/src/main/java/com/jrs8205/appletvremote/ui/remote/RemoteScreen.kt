@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,24 +46,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.control.TvApp
+import com.jrs8205.appletvremote.data.AppButtons
 import com.jrs8205.appletvremote.nowplaying.NowPlayingLink
 import com.jrs8205.appletvremote.protocol.companion.CompanionException
 import com.jrs8205.appletvremote.protocol.companion.ConnectionState
@@ -82,7 +94,8 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var showKeyboard by remember { mutableStateOf(false) }
     // The TV reports when a text field gains focus; open the sheet then, and close it when focus leaves.
-    LaunchedEffect(state.keyboard != null) { showKeyboard = state.keyboard != null }
+    // Not for a search the app is typing itself: the pad is what is needed next.
+    LaunchedEffect(state.keyboard != null) { showKeyboard = state.keyboard != null && !state.searching }
     LaunchedEffect(state.device?.credentials?.controller?.pairingId) { if (state.device != null) viewModel.connect() }
 
     val padActions = remember(viewModel) {
@@ -99,169 +112,183 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
     val quickApps by viewModel.quickApps.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val cover by viewModel.cover.collectAsStateWithLifecycle()
-    var showPlaying by remember { mutableStateOf(false) }
+    var showPlaying by rememberSaveable { mutableStateOf(false) }
     val playing = nowPlaying.playing
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .remoteBody(palette)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 20.dp, top = 12.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    state.device?.name ?: stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val live = state.connection == ConnectionState.Ready
-                    Box(Modifier.size(7.dp).background(if (live) palette.accent else palette.muted, CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            state.wakingTv -> wakeLabel(state.wakeStartedAtMs)
-                            live -> activityLabel(state)
-                            else -> connectionLabel(state.connection)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.muted,
-                    )
-                }
-                val failure = state.connection as? ConnectionState.Failed
-                if (failure != null && !state.wakingTv) {
-                    Text(failureLabel(failure.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    if (failure.reason is PairingException.CredentialsRejected) {
-                        TextButton(onClick = onPair, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.pair_again)) }
-                    }
-                }
-            }
-            RemoteButton(
-                contentDescription = stringResource(R.string.cd_power),
-                onTap = viewModel::togglePower,
-                size = 48.dp,
-                haptics = haptics,
-            ) { ButtonIcon(Icons.Rounded.PowerSettingsNew, size = 22.dp) }
-        }
-        // Spreads out when there is room and scrolls when the window is shorter than the remote (landscape, split screen).
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val padSize = minOf(300.dp, maxWidth - 72.dp, maxOf(200.dp, maxHeight * 0.42f))
-            Column(
+    BoxWithConstraints(Modifier.fillMaxSize().remoteBody(palette).statusBarsPadding()) {
+        // Worked out from the window alone and measured from the bottom, so that nothing above it moves the pad under a
+        // resting thumb: not a title that starts to play, and not a message in the header.
+        val padSize = minOf(300.dp, maxWidth - 72.dp, maxOf(240.dp, maxHeight - WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() - AROUND_PAD)).coerceAtLeast(200.dp)
+        // Narrow phones get smaller buttons rather than smaller gaps.
+        val narrow = maxWidth < 400.dp
+        val upright = maxHeight >= 560.dp
+        val tiny = maxWidth < 350.dp
+        val side = if (narrow) 16.dp else 28.dp
+        val edgeButton = if (tiny) 48.dp else if (narrow) 56.dp else 60.dp
+        val skipButton = if (tiny) 44.dp else if (narrow) 48.dp else 52.dp
+        val playButton = if (tiny) 64.dp else if (narrow) 72.dp else 76.dp
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight)
-                    .navigationBarsPadding()
-                    .padding(top = 16.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(start = 24.dp, end = 20.dp, top = 12.dp),
             ) {
-                // Always takes its height, so nothing jumps under the thumb when the list arrives.
-                Row(
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        state.device?.name ?: stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val live = state.connection == ConnectionState.Ready
+                        Box(Modifier.size(7.dp).background(if (live) palette.accent else palette.muted, CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            when {
+                                state.wakingTv -> wakeLabel(state.wakeStartedAtMs)
+                                live -> activityLabel(state)
+                                else -> connectionLabel(state.connection)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.muted,
+                            // The count while the TV wakes up would be read out every second.
+                            modifier = if (state.wakingTv) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    val failure = state.connection as? ConnectionState.Failed
+                    if (failure != null && !state.wakingTv) {
+                        Text(failureLabel(failure.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        if (failure.reason is PairingException.CredentialsRejected) {
+                            TextButton(onClick = onPair, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.pair_again)) }
+                        }
+                    }
+                }
+                RemoteButton(
+                    contentDescription = stringResource(R.string.cd_power),
+                    onTap = viewModel::togglePower,
+                    size = 48.dp,
+                    haptics = haptics,
+                ) { ButtonIcon(Icons.Rounded.PowerSettingsNew, size = 22.dp) }
+            }
+            // Spreads out when there is room and scrolls when the window is shorter than the remote (landscape, split screen).
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { quickApps.forEach { app -> AppChip(app) { viewModel.launch(app) } } }
-                val offered = (nowPlaying.link == NowPlayingLink.NOT_SET_UP || nowPlaying.link == NowPlayingLink.REJECTED) && !settings.nowPlayingOfferDismissed
-                if (playing != null || (offered && state.connection == ConnectionState.Ready)) {
-                    Spacer(Modifier.height(12.dp))
-                    val place = Modifier.widthIn(max = 400.dp).padding(horizontal = 20.dp)
-                    if (playing != null) NowPlayingCard(playing, cover, { showPlaying = true }, place) else NowPlayingOffer(viewModel::setUpNowPlaying, viewModel::dismissNowPlayingOffer, place)
-                }
-                Spacer(Modifier.height(16.dp))
-                ClickPad(
-                    mode = settings.navigationMode,
-                    actions = padActions,
-                    haptics = haptics,
-                    contentDescription = stringResource(R.string.cd_click_pad),
-                    size = padSize,
-                )
-                Spacer(Modifier.height(16.dp))
-                Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        RemoteButton(
-                            contentDescription = stringResource(R.string.cd_back),
-                            onTap = { viewModel.press(HidButton.MENU) },
-                            onLongPress = { viewModel.press(HidButton.HOME) },
-                            size = 60.dp,
+                        // Upright, what does not fit goes off the top, so the pad stays put there too. Sideways the pad comes first.
+                        .verticalScroll(rememberScrollState(), reverseScrolling = upright)
+                        .heightIn(min = maxHeight)
+                        .navigationBarsPadding()
+                        .padding(top = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // All the room there is to spare goes between these two parts.
+                    Column {
+                        if (settings.appButtons != AppButtons.OFF) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) { quickApps.forEach { app -> AppChip(app) { viewModel.launch(app) } } }
+                        }
+                        val offered = (nowPlaying.link == NowPlayingLink.NOT_SET_UP || nowPlaying.link == NowPlayingLink.REJECTED) && !settings.nowPlayingOfferDismissed
+                        if (playing != null || (offered && state.connection == ConnectionState.Ready)) {
+                            Spacer(Modifier.height(12.dp))
+                            val place = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 400.dp).padding(horizontal = 20.dp)
+                            if (playing != null) NowPlayingCard(playing, cover, { showPlaying = true }, place) else NowPlayingOffer(viewModel::setUpNowPlaying, viewModel::dismissNowPlayingOffer, place)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(16.dp))
+                        ClickPad(
+                            mode = settings.navigationMode,
+                            actions = padActions,
                             haptics = haptics,
-                        ) { ButtonIcon(Icons.AutoMirrored.Rounded.ArrowBack) }
-                        SkipButton(
-                            enabled = state.media.canSkipBackward,
-                            seconds = settings.skipBackwardSeconds,
-                            forward = false,
-                            haptics = haptics,
-                            onTap = viewModel::skipBackward,
-                            onHoldStart = { viewModel.buttonDown(HidButton.LEFT) },
-                            onHoldEnd = { viewModel.buttonUp(HidButton.LEFT) },
+                            contentDescription = stringResource(R.string.cd_click_pad),
+                            size = padSize,
                         )
-                        RemoteButton(
-                            contentDescription = stringResource(R.string.cd_play_pause),
-                            onTap = { viewModel.press(HidButton.PLAY_PAUSE) },
-                            size = 76.dp,
-                            haptics = haptics,
-                            color = palette.accent,
-                        ) {
-                            when (state.media.playState) {
-                                PlayState.PLAYING -> ButtonIcon(Icons.Rounded.Pause, size = 38.dp, tint = palette.onAccent)
-                                PlayState.PAUSED -> ButtonIcon(Icons.Rounded.PlayArrow, size = 42.dp, tint = palette.onAccent)
-                                else -> PlayPauseGlyph(palette.onAccent)
+                        Spacer(Modifier.height(16.dp))
+                        Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().padding(horizontal = side), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                RemoteButton(
+                                    contentDescription = stringResource(R.string.cd_back),
+                                    onTap = { viewModel.press(HidButton.MENU) },
+                                    onLongPress = { viewModel.press(HidButton.HOME) },
+                                    longPressLabel = stringResource(R.string.cd_home),
+                                    size = edgeButton,
+                                    haptics = haptics,
+                                ) { ButtonIcon(Icons.AutoMirrored.Rounded.ArrowBack) }
+                                SkipButton(
+                                    enabled = state.media.canSkipBackward,
+                                    seconds = settings.skipBackwardSeconds,
+                                    forward = false,
+                                    size = skipButton,
+                                    haptics = haptics,
+                                    onTap = viewModel::skipBackward,
+                                    onHoldStart = { viewModel.buttonDown(HidButton.LEFT) },
+                                    onHoldEnd = { viewModel.buttonUp(HidButton.LEFT) },
+                                )
+                                PlayButton(state.media.playState, playButton, haptics) { viewModel.press(HidButton.PLAY_PAUSE) }
+                                SkipButton(
+                                    enabled = state.media.canSkipForward,
+                                    seconds = settings.skipForwardSeconds,
+                                    forward = true,
+                                    size = skipButton,
+                                    haptics = haptics,
+                                    onTap = viewModel::skipForward,
+                                    onHoldStart = { viewModel.buttonDown(HidButton.RIGHT) },
+                                    onHoldEnd = { viewModel.buttonUp(HidButton.RIGHT) },
+                                )
+                                RemoteButton(
+                                    contentDescription = stringResource(R.string.cd_home),
+                                    onTap = { viewModel.press(HidButton.HOME) },
+                                    onLongPress = { viewModel.hold(HidButton.HOME, BUTTON_HOLD_MS) },
+                                    longPressLabel = stringResource(R.string.cd_control_center),
+                                    size = edgeButton,
+                                    haptics = haptics,
+                                ) { ButtonIcon(Icons.Rounded.Tv, size = 26.dp) }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            VolumeBar(
+                                onUp = { viewModel.press(HidButton.VOLUME_UP) },
+                                onDown = { viewModel.press(HidButton.VOLUME_DOWN) },
+                                onMute = { viewModel.press(HidButton.MUTE) },
+                                upDescription = stringResource(R.string.cd_volume_up),
+                                downDescription = stringResource(R.string.cd_volume_down),
+                                muteDescription = stringResource(R.string.cd_mute),
+                                modifier = Modifier.fillMaxWidth(),
+                                haptics = haptics,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Row(Modifier.fillMaxWidth()) {
+                                DockItem(Icons.Rounded.Mic, stringResource(R.string.dock_voice), onVoice)
+                                DockItem(Icons.Rounded.Keyboard, stringResource(R.string.cd_keyboard)) { showKeyboard = true }
+                                DockItem(Icons.Rounded.Apps, stringResource(R.string.apps_title), onOpenApps)
+                                DockItem(Icons.Rounded.Settings, stringResource(R.string.cd_settings), onOpenSettings)
                             }
                         }
-                        SkipButton(
-                            enabled = state.media.canSkipForward,
-                            seconds = settings.skipForwardSeconds,
-                            forward = true,
-                            haptics = haptics,
-                            onTap = viewModel::skipForward,
-                            onHoldStart = { viewModel.buttonDown(HidButton.RIGHT) },
-                            onHoldEnd = { viewModel.buttonUp(HidButton.RIGHT) },
-                        )
-                        RemoteButton(
-                            contentDescription = stringResource(R.string.cd_home),
-                            onTap = { viewModel.press(HidButton.HOME) },
-                            onLongPress = { viewModel.hold(HidButton.HOME, BUTTON_HOLD_MS) },
-                            size = 60.dp,
-                            haptics = haptics,
-                        ) { ButtonIcon(Icons.Rounded.Tv, size = 26.dp) }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    VolumeBar(
-                        onUp = { viewModel.press(HidButton.VOLUME_UP) },
-                        onDown = { viewModel.press(HidButton.VOLUME_DOWN) },
-                        onMute = { viewModel.press(HidButton.MUTE) },
-                        upDescription = stringResource(R.string.cd_volume_up),
-                        downDescription = stringResource(R.string.cd_volume_down),
-                        muteDescription = stringResource(R.string.cd_mute),
-                        modifier = Modifier.fillMaxWidth(),
-                        haptics = haptics,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        DockItem(Icons.Rounded.Mic, stringResource(R.string.dock_voice), onVoice)
-                        DockItem(Icons.Rounded.Keyboard, stringResource(R.string.cd_keyboard)) { showKeyboard = true }
-                        DockItem(Icons.Rounded.Apps, stringResource(R.string.apps_title), onOpenApps)
-                        DockItem(Icons.Rounded.Settings, stringResource(R.string.cd_settings), onOpenSettings)
                     }
                 }
             }
         }
     }
     if (showPlaying) {
-        if (playing == null) showPlaying = false else NowPlayingSheet(playing, cover, viewModel::seek, onDismiss = { showPlaying = false })
+        if (playing == null) showPlaying = false else NowPlayingSheet(playing, cover, viewModel::seek, onDismiss = { showPlaying = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkipButton(state.media.canSkipBackward, settings.skipBackwardSeconds, forward = false, 52.dp, haptics, viewModel::skipBackward, { viewModel.buttonDown(HidButton.LEFT) }, { viewModel.buttonUp(HidButton.LEFT) })
+                PlayButton(state.media.playState, 72.dp, haptics) { viewModel.press(HidButton.PLAY_PAUSE) }
+                SkipButton(state.media.canSkipForward, settings.skipForwardSeconds, forward = true, 52.dp, haptics, viewModel::skipForward, { viewModel.buttonDown(HidButton.RIGHT) }, { viewModel.buttonUp(HidButton.RIGHT) })
+            }
+        }
     }
     if (showKeyboard) {
         TextInputSheet(
@@ -274,12 +301,40 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
     }
 }
 
+/** Shows what a press does; a screen reader is told what the TV is doing. */
+@Composable
+private fun PlayButton(playState: PlayState?, size: Dp, haptics: Boolean, onTap: () -> Unit) {
+    val palette = LocalRemotePalette.current
+    RemoteButton(
+        contentDescription = stringResource(R.string.cd_play_pause),
+        onTap = onTap,
+        size = size,
+        haptics = haptics,
+        color = palette.accent,
+        state = when (playState) {
+            PlayState.PLAYING -> stringResource(R.string.media_playing)
+            PlayState.PAUSED -> stringResource(R.string.media_paused)
+            else -> null
+        },
+    ) {
+        when (playState) {
+            PlayState.PLAYING -> ButtonIcon(Icons.Rounded.Pause, size = size / 2, tint = palette.onAccent)
+            PlayState.PAUSED -> ButtonIcon(Icons.Rounded.PlayArrow, size = size * 0.55f, tint = palette.onAccent)
+            else -> PlayPauseGlyph(palette.onAccent)
+        }
+    }
+}
+
+/** Everything on the screen but the pad, with a title playing and all the gaps at their smallest. */
+private val AROUND_PAD = 516.dp
+
 /** Taps skip by [seconds]; holding keeps the remote's left or right button down, which rewinds or fast-forwards. */
 @Composable
 private fun SkipButton(
     enabled: Boolean,
     seconds: Int,
     forward: Boolean,
+    size: Dp,
     haptics: Boolean,
     onTap: () -> Unit,
     onHoldStart: () -> Unit,
@@ -287,13 +342,14 @@ private fun SkipButton(
 ) {
     val description = stringResource(if (forward) R.string.cd_skip_forward else R.string.cd_skip_backward, seconds)
     // Keeps its place while hidden, so the buttons beside it never move.
-    Box(modifier = Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.width(size), contentAlignment = Alignment.Center) {
         if (enabled) {
             RemoteButton(
                 contentDescription = description,
                 onTap = onTap,
-                size = 52.dp,
+                size = size,
                 onLongPress = onHoldStart,
+                longPressLabel = stringResource(if (forward) R.string.cd_fast_forward else R.string.cd_rewind),
                 onLongPressEnd = onHoldEnd,
                 haptics = haptics,
             ) {
@@ -336,7 +392,11 @@ private fun RowScope.DockItem(icon: ImageVector, label: String, onClick: () -> U
     ) {
         Icon(icon, contentDescription = null, tint = palette.text, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Four words share the width, so they grow with the phone's text size only as far as they fit.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.4f))) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

@@ -55,6 +55,7 @@ import com.jrs8205.appletvremote.protocol.pairing.PairSetup
 import com.jrs8205.appletvremote.quick.QuickControl
 import com.jrs8205.appletvremote.quick.QuickControlService
 import com.jrs8205.appletvremote.quick.RemoteWidget
+import com.jrs8205.appletvremote.quick.SearchActivity
 import com.jrs8205.appletvremote.quick.ShortcutActivity
 import com.jrs8205.appletvremote.share.ShareActivity
 import kotlinx.coroutines.NonCancellable
@@ -452,7 +453,7 @@ class OnDeviceTest {
                 instrumentation.runOnMainSync { view.draw(Canvas(bitmap)) }
                 save("store_look_${way.name}", bitmap)
             }
-            // The store pictures show the aluminum look.
+            // The store pictures show the look the app comes with; aluminum is kept as an extra.
             container.settingsRepository.setColorWay(ColorWay.ALUMINUM)
             Thread.sleep(3_000)
             shot("store_remote_ALUMINUM")
@@ -461,6 +462,8 @@ class OnDeviceTest {
                 instrumentation.runOnMainSync { view.draw(Canvas(bitmap)) }
                 save("store_widget_ALUMINUM_${size.width.toInt()}x${size.height.toInt()}", bitmap)
             }
+            container.settingsRepository.setColorWay(ColorWay.DEFAULT)
+            Thread.sleep(3_000)
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             Thread.sleep(4_000)
             shot("store_shade")
@@ -610,7 +613,7 @@ class OnDeviceTest {
         val found = MutableStateFlow<List<DiscoveredDevice>>(emptyList())
         container.discovery = DeviceDiscovery { found }
         container.remoteController.forget()
-        container.settingsRepository.setColorWay(ColorWay.ALUMINUM)
+        container.settingsRepository.setColorWay(ColorWay.DEFAULT)
         shell("settings put global sysui_demo_allowed 1")
         demoBar("clock -e hhmm 0930")
         demoBar("notifications -e visible false")
@@ -704,6 +707,29 @@ class OnDeviceTest {
     }
 
     @Test
+    fun plexIsSearchedFromThePhone() = waiting(limitMs = 180_000) {
+        val plex = TvApp("com.plexapp.plex", "Plex")
+        container.remoteController.connect()
+        container.appsRepository.library.first { plex in it.apps }
+        // Opened without a text, it asks for one; that comes from the phone's keyboard.
+        context.startActivity(SearchActivity.intent(context, plex).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor("Search Plex")
+        Thread.sleep(2_000)
+        shot("search_plex")
+        // One at a time: sent together, a busy emulator loses some of them on the way to the window.
+        for (letter in "Severance") shell("input text $letter")
+        waitFor("Severance")
+        val usual = tv.responder
+        tv.responder = { name, content -> if (name == "_tiStart" && tv.messages.any { it.content["_urlS"] == "plex://search" }) mapOf("_tiD" to tv.focusedField()) else usual(name, content) }
+        tapText("Search")
+        assertEquals(mapOf("_urlS" to "plex://search"), tv.awaitMessage("_launchApp", timeoutMs = 20_000).content)
+        tv.awaitMessage("_tiC", timeoutMs = 20_000, skip = 1)
+        waitFor("Keyboard")
+        shot("search_plex_remote")
+        assertTrue("OK would have typed a letter", tv.messages.none { it.name == "_hidC" && it.content["_hidC"] == HidButton.SELECT.code.toLong() })
+    }
+
+    @Test
     fun iconShortcutsWork() = waiting {
         context.startActivity(
             Intent(context, ShortcutActivity::class.java).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -715,6 +741,8 @@ class OnDeviceTest {
     @Test
     fun theIconCanBeChanged() {
         fun onHomeScreen() = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName), 0).map { it.activityInfo.name }
+            // The test app has a second icon, for the link board.
+            .filterNot { ".board." in it }
         try {
             for (icon in AppIcon.entries) {
                 container.setIcon(icon)
@@ -722,9 +750,9 @@ class OnDeviceTest {
                 assertEquals(listOf(icon.component(context).className), onHomeScreen())
             }
         } finally {
-            container.setIcon(AppIcon.GRAPHITE)
+            container.setIcon(AppIcon.DUSK)
         }
-        assertEquals(listOf(AppIcon.GRAPHITE.component(context).className), onHomeScreen())
+        assertEquals(listOf(AppIcon.DUSK.component(context).className), onHomeScreen())
     }
 
     @Test

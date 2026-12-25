@@ -20,8 +20,8 @@ android {
         applicationId = "com.breitway.potat"
         minSdk = 34
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.0.1"
+        versionCode = 14
+        versionName = "1.0.2"
         // Where the donation row in Settings leads; without an address there is no such row.
         buildConfigField("String", "DONATE_URL", "\"${providers.gradleProperty("donateUrl").getOrElse("")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -51,6 +51,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // The same key everywhere, so a new test version updates the one on the phone.
+            signingConfigs.findByName("sideload")?.let { signingConfig = it }
         }
         release {
             isMinifyEnabled = true

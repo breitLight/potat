@@ -47,6 +47,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -122,7 +124,7 @@ fun PairingScreen(viewModel: PairingViewModel, onPaired: () -> Unit, onBack: (()
 
 @Composable
 private fun DeviceList(state: PairingUiState.Scanning, onSelect: (DiscoveredDevice) -> Unit) {
-    Text(stringResource(R.string.pairing_choose_tv), style = MaterialTheme.typography.headlineMedium)
+    Text(stringResource(R.string.pairing_choose_tv), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(16.dp))
     if (state.discoveryFailed) {
         Text(stringResource(R.string.pairing_discovery_failed), color = MaterialTheme.colorScheme.error)
@@ -159,7 +161,7 @@ private fun modelName(model: String): String = when (model) {
 
 @Composable
 private fun PermissionMissing(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
-    Text(stringResource(R.string.permission_local_network_title), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.permission_local_network_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.permission_local_network_body))
     Spacer(Modifier.height(24.dp))
@@ -169,10 +171,10 @@ private fun PermissionMissing(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
 
 @Composable
 private fun Progress(title: String, message: String, onCancel: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator()
         Spacer(Modifier.height(24.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
         Text(message, textAlign = TextAlign.Center)
         if (onCancel != null) {
@@ -191,7 +193,7 @@ private fun PinEntry(state: PairingUiState.EnterPin, onSubmit: (String) -> Unit,
 
     // Scrolls when the keyboard leaves too little room.
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(stringResource(R.string.pairing_enter_pin), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.pairing_enter_pin), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.pairing_enter_pin_message, state.device.serviceName), textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
@@ -216,8 +218,8 @@ private fun PinEntry(state: PairingUiState.EnterPin, onSubmit: (String) -> Unit,
 
 @Composable
 private fun FailedView(state: PairingUiState.Failed, onRetry: () -> Unit, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(stringResource(R.string.pairing_failed_title), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(stringResource(R.string.pairing_failed_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
         Text(stringResource(state.error.messageRes()), textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))

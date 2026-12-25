@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The line round a button, whose face is smaller than the button. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="3dp"
+        android:drawable="@drawable/widget_edge_round"
+        android:left="3dp"
+        android:right="3dp"
+        android:top="3dp" />
+</layer-list>

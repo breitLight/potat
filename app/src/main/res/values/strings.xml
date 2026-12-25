@@ -126,6 +126,13 @@
     <string name="keyboard_clear">Clear</string>
     <string name="keyboard_done">Done</string>
 
+    <string name="cd_control_center">Control Center</string>
+    <string name="cd_rewind">Rewind</string>
+    <string name="cd_fast_forward">Fast-forward</string>
+    <string name="settings_app_buttons">Apps on the remote</string>
+    <string name="app_buttons_suggested">Suggested</string>
+    <string name="app_buttons_starred">Starred only</string>
+    <string name="app_buttons_off">Off</string>
     <string name="media_playing">Playing</string>
     <string name="media_paused">Paused</string>
     <string name="media_idle">Nothing playing</string>
@@ -164,7 +171,7 @@
     <string name="state_waking_apple_tv_short">Waking the TV…</string>
 
     <string name="apps_title">Apps</string>
-    <string name="apps_hint">Tap to open on the TV. A star puts it on the widget and in the app icon’s menu. Hold for more choices.</string>
+    <string name="apps_hint">Tap to open on the TV. A star puts it on the remote, the widget and in the app icon’s menu. Hold for more choices.</string>
     <string name="titles_heading">Saved titles</string>
     <string name="titles_hint">In YouTube, Plex or a browser, tap Share and choose %1$s. Saved shows and videos appear here.</string>
     <string name="titles_add">Add a title from a link</string>
@@ -223,6 +230,12 @@
     <string name="voice_pause">Pause</string>
     <string name="voice_opening">Opening %1$s</string>
     <string name="voice_searching">Searching for %1$s</string>
+    <string name="voice_searching_in">Searching %1$s for %2$s</string>
+    <string name="app_search">Search %1$s</string>
+    <string name="app_search_label">Movie, show or person</string>
+    <string name="app_search_go">Search</string>
+    <string name="app_search_pin">Add search to home screen</string>
+    <string name="app_search_no_field">%1$s did not open its search. If it asked who is watching, try again now.</string>
     <string name="voice_typing">Typing “%1$s”</string>
     <string name="voice_sleep">Turning the TV off</string>
     <string name="voice_wake">Waking the TV</string>

@@ -49,8 +49,17 @@ object Shortcuts {
     }
 
     /** Asks the launcher to add an icon that opens [app] on the TV; false when the launcher cannot. */
-    fun pin(context: Context, app: TvApp): Boolean =
-        ShortcutManagerCompat.isRequestPinShortcutSupported(context) && ShortcutManagerCompat.requestPinShortcut(context, appShortcut(context, app).build(), null)
+    fun pin(context: Context, app: TvApp): Boolean = pin(context, appShortcut(context, app))
+
+    /** The same for an icon that asks what to look for in [app]. */
+    fun pinSearch(context: Context, app: TvApp): Boolean = pin(context, searchShortcut(context, app))
+
+    private fun pin(context: Context, shortcut: ShortcutInfoCompat.Builder): Boolean =
+        ShortcutManagerCompat.isRequestPinShortcutSupported(context) && ShortcutManagerCompat.requestPinShortcut(context, shortcut.build(), null)
+
+    private fun searchShortcut(context: Context, app: TvApp) =
+        shortcut(context, "search:${app.id}", context.getString(R.string.app_search, app.name), IconCompat.createWithResource(context, R.drawable.ic_shortcut_search))
+            .setIntent(SearchActivity.intent(context, app))
 
     private fun appShortcut(context: Context, app: TvApp) = shortcut(context, "app:${app.id}", app.name, letterIcon(app.name))
         .setIntent(actionIntent(context).putExtra(QuickControl.EXTRA_APP_ID, app.id))

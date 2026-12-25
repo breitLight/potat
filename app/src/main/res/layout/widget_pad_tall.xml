@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="4dp">
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -25,28 +25,31 @@
             android:layout_gravity="top|start"
             android:contentDescription="@string/cd_back"
             android:src="@drawable/ic_back" />
-        <ImageButton
-            android:id="@+id/widget_home"
-            style="@style/WidgetCorner"
-            android:layout_gravity="top|end"
-            android:contentDescription="@string/cd_home"
-            android:src="@drawable/ic_home" />
-        <ImageButton
-            android:id="@+id/widget_mute"
-            style="@style/WidgetCorner"
-            android:layout_gravity="bottom|start"
-            android:contentDescription="@string/cd_mute"
-            android:src="@drawable/ic_mute" />
+
         <ImageButton
             android:id="@+id/widget_power"
             style="@style/WidgetCorner"
-            android:layout_gravity="bottom|end"
+            android:layout_gravity="top|end"
             android:contentDescription="@string/cd_power"
             android:src="@drawable/ic_power" />
+
+        <ImageButton
+            android:id="@+id/widget_home"
+            style="@style/WidgetCorner"
+            android:layout_gravity="bottom|start"
+            android:contentDescription="@string/cd_home"
+            android:src="@drawable/ic_home" />
+
+        <ImageButton
+            android:id="@+id/widget_mute"
+            style="@style/WidgetCorner"
+            android:layout_gravity="bottom|end"
+            android:contentDescription="@string/cd_mute"
+            android:src="@drawable/ic_mute" />
     </FrameLayout>
     <LinearLayout
         style="@style/WidgetRow"
-        android:layout_height="44dp"
+        android:layout_height="46dp"
         android:layout_weight="0">
         <ImageButton
             android:id="@+id/widget_play"

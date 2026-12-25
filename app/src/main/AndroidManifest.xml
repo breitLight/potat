@@ -36,7 +36,8 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- One entry per icon in Settings, exactly one of them switched on; the names must match AppIcon. -->
+        <!-- One entry per icon in Settings, exactly one of them switched on; the names must match AppIcon.
+             The first two carry each other's name: the default turned from graphite to dusk, and an entry that is switched off takes its icon off the home screen. -->
         <activity-alias
             android:name=".icon.Graphite"
             android:enabled="true"
@@ -67,8 +68,8 @@
             android:name=".icon.Dusk"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_dusk"
-            android:roundIcon="@mipmap/ic_launcher_dusk"
+            android:icon="@mipmap/ic_launcher_graphite"
+            android:roundIcon="@mipmap/ic_launcher_graphite"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -121,6 +122,14 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@style/Theme.Invisible" />
+
+        <activity
+            android:name=".quick.SearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Invisible"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Receives links shared from other apps. -->
         <activity

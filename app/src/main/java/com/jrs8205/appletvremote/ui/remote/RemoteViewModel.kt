@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jrs8205.appletvremote.AppContainer
 import com.jrs8205.appletvremote.control.TvApp
+import com.jrs8205.appletvremote.data.AppButtons
 import com.jrs8205.appletvremote.data.Settings
 import com.jrs8205.appletvremote.nowplaying.NowPlayingState
 import com.jrs8205.appletvremote.protocol.companion.HidButton
@@ -13,7 +14,7 @@ import com.jrs8205.appletvremote.protocol.companion.TouchPhase
 import com.jrs8205.appletvremote.remote.RemoteState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -23,7 +24,13 @@ class RemoteViewModel(private val container: AppContainer) : ViewModel() {
     val settings: StateFlow<Settings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Settings())
 
-    val quickApps: StateFlow<List<TvApp>> = container.appsRepository.library.map { it.quickPicks(QUICK_APPS) }
+    val quickApps: StateFlow<List<TvApp>> = combine(container.appsRepository.library, container.settingsRepository.settings) { library, settings ->
+        when (settings.appButtons) {
+            AppButtons.SUGGESTED -> library.quickPicks(QUICK_APPS)
+            AppButtons.STARRED -> library.favorites
+            AppButtons.OFF -> emptyList()
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val nowPlaying: StateFlow<NowPlayingState> = container.nowPlaying.state

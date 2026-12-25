@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The face is smaller than the button, so that the gaps answer to a finger too. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/widget_ripple">
-    <item>
+    <item
+        android:bottom="3dp"
+        android:left="3dp"
+        android:right="3dp"
+        android:top="3dp">
         <shape android:shape="rectangle">
             <solid android:color="@color/widget_button" />
             <corners android:radius="999dp" />

@@ -11,21 +11,22 @@ const src = n => {
   if (!fs.existsSync(f)) throw new Error('Missing capture: ' + f);
   return pathToFileURL(f).href;
 };
-const css = `*{box-sizing:border-box;margin:0}body{font-family:Inter,sans-serif;color:#1b1c1f;overflow:hidden;
-background:radial-gradient(circle at 85% 100%,#ffb98499,transparent 48%),linear-gradient(160deg,#f5f6f8,#cfd2d7)}
+const css = `*{box-sizing:border-box;margin:0}body{font-family:Inter,sans-serif;color:#f3eef9;overflow:hidden;
+background:radial-gradient(circle at 85% 100%,#ffb98466,transparent 48%),linear-gradient(160deg,#5b4776,#2a2036)}
 h1{font:600 84px/1.12 'Inter Display',Inter,sans-serif;letter-spacing:-2.5px;padding:96px 84px 0;height:350px}
-.phone{position:absolute;left:190px;top:350px;width:700px;border:14px solid #17181a;border-radius:76px;overflow:hidden;box-shadow:0 40px 90px #0005}
+h1.two{padding-top:64px}h1 small{display:block;font:500 56px/1.2 Inter,sans-serif;letter-spacing:-1px;margin-top:14px;color:#ffc79c}
+.phone{position:absolute;left:190px;top:350px;width:700px;border:14px solid #0d0a12;border-radius:76px;overflow:hidden;box-shadow:0 40px 90px #0008}
 .phone img{display:block;width:100%}
-.home{height:1493px;background:linear-gradient(170deg,#39404d,#8b7280 58%,#f0a575);color:#fff;padding:90px 34px}
+.home{height:1493px;background:linear-gradient(170deg,#2d3448,#7a6482 58%,#f0a575);color:#fff;padding:90px 34px}
 .home b{font:300 120px/1 Inter;display:block;letter-spacing:-5px}.home p{font-size:29px;margin:12px 6px 50px}
 .home img{margin-bottom:44px;filter:drop-shadow(0 12px 22px #0004)}
 .looks{position:absolute;left:135px;top:350px;width:810px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
 .looks img{width:100%;filter:drop-shadow(0 10px 18px #0003)}`;
 const phone = n => `<div class=phone><img src="${src(n)}"></div>`;
-const looks = ['ALUMINUM', 'DUSK', 'CHAMPAGNE', 'PINE', 'PORCELAIN', 'MIDNIGHT', 'EMBER', 'LILAC', 'GRAPHITE', 'SAGE', 'BERRY', 'LAGOON', 'NOIR', 'PHONE', 'SPACE_BLACK'];
+const looks = ['DUSK', 'ALUMINUM', 'CHAMPAGNE', 'PINE', 'PORCELAIN', 'MIDNIGHT', 'EMBER', 'LILAC', 'GRAPHITE', 'SAGE', 'BERRY', 'LAGOON', 'NOIR', 'PHONE', 'SPACE_BLACK'];
 const pictures = [
-  ['The remote,<br>on your phone', () => phone('store_remote_ALUMINUM')],
-  ['Right on your<br>home screen', () => `<div class="phone home"><b>9:30</b><p>Friday, January 15</p><img src="${src('store_widget_ALUMINUM_270x270')}"><img src="${src('store_widget_ALUMINUM_270x48')}"></div>`],
+  ['Your phone is<br>the remote<small>Works with Apple TV</small>', () => phone('store_remote')],
+  ['Right on your<br>home screen', () => `<div class="phone home"><b>9:30</b><p>Friday, January 15</p><img src="${src('store_widget_270x270')}"><img src="${src('store_widget_270x48')}"></div>`],
   ['See what’s on.<br>Drag to seek.', () => phone('store_playing')],
   ['Open any app<br>on your TV', () => phone('store_apps')],
   ['Pair with the PIN<br>on your TV', () => phone('store_pair_pin')],
@@ -44,10 +45,10 @@ const pictures = [
     await page.screenshot({ path: file });
   };
   for (const [i, [title, body]] of pictures.entries())
-    await draw(1080, 1920, `<h1>${title}</h1>${body()}`, path.join(out, `phoneScreenshots/${i + 1}.png`));
+    await draw(1080, 1920, `<h1${title.includes('<small>') ? ' class=two' : ''}>${title}</h1>${body()}`, path.join(out, `phoneScreenshots/${i + 1}.png`));
   const art = logo.replace(/<path[^>]*fill="url\(#g0\)"\/>/, '').replace('width="512" height="512"', 'width="560" height="560"');
   await draw(1024, 500, `<div style="position:absolute;left:78px;top:150px"><div style="font:600 124px/1 'Inter Display',Inter;letter-spacing:-5px">Potat</div>
-    <div style="font-size:32px;margin-top:24px;color:#44474d">Your TV remote,<br>on your home screen.</div></div>
+    <div style="font-size:32px;margin-top:24px;color:#d9cde8">Your TV remote,<br>on your home screen.</div></div>
     <div style="position:absolute;right:10px;top:-30px;filter:drop-shadow(0 22px 26px #0004)">${art}</div>`, path.join(out, 'featureGraphic.png'));
   fs.unlinkSync(tmp);
   await browser.close();

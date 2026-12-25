@@ -13,7 +13,8 @@ class VoiceCommandParserTest {
     private val prime = TvApp("com.amazon.aiv.AIVApp", "Prime Video")
     private val tv = TvApp("com.apple.TVWatchList", "TV")
     private val music = TvApp("com.apple.TVMusic", "Music")
-    private val apps = listOf(netflix, disney, prime, tv, music)
+    private val plex = TvApp("com.plexapp.plex", "Plex")
+    private val apps = listOf(netflix, disney, prime, tv, music, plex)
 
     private fun parse(vararg guesses: String) = VoiceCommandParser.parse(guesses.toList(), apps)
     private fun check(spoken: String, expected: VoiceCommand) = assertEquals(spoken, VoiceResult.Understood(expected), parse(spoken))
@@ -87,6 +88,17 @@ class VoiceCommandParserTest {
         check("search for Severance", VoiceCommand.Search("Severance"))
         check("play The Great British Bake Off", VoiceCommand.Search("The Great British Bake Off"))
         check("type Hello World", VoiceCommand.TypeText("Hello World"))
+    }
+
+    @Test
+    fun anAppsOwnSearch() {
+        val bob = VoiceCommand.SearchIn(plex, "Bob's Burgers")
+        for (words in listOf("search Plex for Bob's Burgers", "Search in Plex for Bob's Burgers", "search for Bob's Burgers on Plex", "find Bob's Burgers in plex", "watch Bob's Burgers on Plex", "Bob's Burgers on Plex.")) check(words, bob)
+        check("search Plex for Search for Tomorrow", VoiceCommand.SearchIn(plex, "Search for Tomorrow"))
+        // Netflix's search cannot be opened from outside.
+        check("search for Dark on Netflix", VoiceCommand.Search("Dark on Netflix"))
+        check("search for Only Murders in the Building", VoiceCommand.Search("Only Murders in the Building"))
+        check("open Plex", VoiceCommand.Open(plex))
     }
 
     @Test

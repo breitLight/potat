@@ -1,6 +1,7 @@
 package com.jrs8205.appletvremote
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -202,10 +203,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SCREEN = "com.jrs8205.appletvremote.extra.SCREEN"
-        const val SCREEN_REMOTE = "remote"
+        private const val SCREEN_REMOTE = "remote"
         const val SCREEN_APPS = "apps"
         const val SCREEN_SETTINGS = "settings"
         const val SCREEN_PRIVACY = "privacy"
         const val SCREEN_ABOUT = "about"
+
+        /** Brings the remote itself to the front, whatever screen was open. */
+        fun remote(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(EXTRA_SCREEN, SCREEN_REMOTE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

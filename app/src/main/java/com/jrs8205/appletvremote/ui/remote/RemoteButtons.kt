@@ -1,8 +1,8 @@
 package com.jrs8205.appletvremote.ui.remote
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,10 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
@@ -38,19 +39,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.ui.theme.LocalRemotePalette
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 
 /**
  * A round remote button with tap, optional long press and a haptic tick. [onLongPressEnd] follows a long
@@ -66,6 +70,9 @@ fun RemoteButton(
     onLongPressEnd: (() -> Unit)? = null,
     haptics: Boolean = true,
     color: Color = LocalRemotePalette.current.button,
+    /** What a screen reader says the long press does, and what it says about the button's state. */
+    longPressLabel: String? = null,
+    state: String? = null,
     content: @Composable () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -87,7 +94,8 @@ fun RemoteButton(
                 // The gestures below never reach a screen reader; these actions do.
                 onClick { tap(); true }
                 // A screen reader's long press has no release to wait for, so it ends at once.
-                longPress?.let { handler -> onLongClick { handler(); longPressEnd?.invoke(); true } }
+                state?.let { stateDescription = it }
+                longPress?.let { handler -> onLongClick(longPressLabel) { handler(); longPressEnd?.invoke(); true } }
             }
             .pointerInput(haptics) {
                 var longPressed = false
@@ -173,22 +181,31 @@ fun VolumeBar(
             .background(palette.face())
             .border(1.dp, palette.edge, CircleShape),
     ) {
-        RockerHalf(description = downDescription, haptics = haptics, onStep = { tick(); down() }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+        RockerHalf(description = downDescription, haptics = haptics, onStep = { tick(); down() }, modifier = Modifier.weight(1.4f).fillMaxHeight()) {
             ButtonIcon(Icons.Rounded.Remove, size = 26.dp)
         }
+        // Narrower than its neighbours, set apart by lines and with a stronger buzz: it must not be taken for one of them by feel.
+        Divider()
         Box(
             modifier = Modifier
-                .weight(1f)
+                .weight(0.8f)
                 .fillMaxHeight()
-                .clickable(onClickLabel = muteDescription, role = Role.Button) { tick(); mute() }
+                .clickable(onClickLabel = muteDescription, role = Role.Button) {
+                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    mute()
+                }
                 .semantics { contentDescription = muteDescription },
             contentAlignment = Alignment.Center,
-        ) { ButtonIcon(Icons.AutoMirrored.Rounded.VolumeOff, size = 24.dp, tint = palette.onButtonMuted) }
-        RockerHalf(description = upDescription, haptics = haptics, onStep = { tick(); up() }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+        ) { ButtonIcon(ImageVector.vectorResource(R.drawable.ic_mute), size = 24.dp) }
+        Divider()
+        RockerHalf(description = upDescription, haptics = haptics, onStep = { tick(); up() }, modifier = Modifier.weight(1.4f).fillMaxHeight()) {
             ButtonIcon(Icons.Rounded.Add, size = 26.dp)
         }
     }
 }
+
+@Composable
+private fun Divider() = Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(LocalRemotePalette.current.onButtonMuted.copy(alpha = 0.4f)))
 
 @Composable
 private fun RockerHalf(

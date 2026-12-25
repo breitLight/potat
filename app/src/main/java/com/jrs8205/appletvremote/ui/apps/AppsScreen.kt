@@ -46,7 +46,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jrs8205.appletvremote.R
+import com.jrs8205.appletvremote.control.AppSearch
 import com.jrs8205.appletvremote.control.TvApp
+import com.jrs8205.appletvremote.quick.SearchActivity
 import com.jrs8205.appletvremote.quick.Shortcuts
 import com.jrs8205.appletvremote.share.ShareActivity
 
@@ -165,6 +167,16 @@ private fun AppRow(
                 text = { Text(stringResource(R.string.apps_pin)) },
                 onClick = { menu = false; Shortcuts.pin(context, app) },
             )
+            if (AppSearch.covers(app)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_search, app.name)) },
+                    onClick = { menu = false; context.startActivity(SearchActivity.intent(context, app)) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_search_pin)) },
+                    onClick = { menu = false; Shortcuts.pinSearch(context, app) },
+                )
+            }
             onEdit?.let { DropdownMenuItem(text = { Text(stringResource(R.string.titles_rename)) }, onClick = { menu = false; it() }) }
             onRemove?.let { DropdownMenuItem(text = { Text(stringResource(R.string.titles_remove)) }, onClick = { menu = false; it() }) }
         }

@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
@@ -53,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,8 +73,8 @@ import com.jrs8205.appletvremote.protocol.airplay.NowPlaying
 import com.jrs8205.appletvremote.protocol.airplay.PlaybackStatus
 import com.jrs8205.appletvremote.protocol.pairing.PairingException
 import com.jrs8205.appletvremote.ui.theme.LocalRemotePalette
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** The position in seconds, moving on by itself while the TV plays. */
 @Composable
@@ -102,10 +105,12 @@ private fun Cover(art: Bitmap?, modifier: Modifier) {
 @Composable
 fun NowPlayingCard(playing: NowPlaying, art: Bitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalRemotePalette.current
+    // Two lines and the bar under them, at any text size.
+    val height = 72.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(height)
             .clip(RoundedCornerShape(22.dp))
             .background(palette.face())
             .border(1.dp, palette.edge, RoundedCornerShape(22.dp))
@@ -154,19 +159,19 @@ fun NowPlayingOffer(onSetUp: () -> Unit, onDismiss: () -> Unit, modifier: Modifi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit, onDismiss: () -> Unit) {
+fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit, onDismiss: () -> Unit, controls: @Composable () -> Unit) {
     val palette = LocalRemotePalette.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = palette.top) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).navigationBarsPadding().padding(bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).navigationBarsPadding().padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Posters stand, stills lie down: the picture keeps its own shape inside a fixed height.
             val shape = RoundedCornerShape(20.dp)
             if (art != null) {
-                Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 260.dp).widthIn(max = 360.dp).aspectRatio(art.width / art.height.toFloat()).clip(shape))
+                Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 360.dp).aspectRatio(art.width / art.height.toFloat()).clip(shape))
             } else {
-                Cover(null, Modifier.size(width = 220.dp, height = 220.dp).clip(shape))
+                Cover(null, Modifier.size(width = 180.dp, height = 180.dp).clip(shape))
             }
             Spacer(Modifier.height(20.dp))
             Text(playing.headline.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = palette.text, textAlign = TextAlign.Center)
@@ -196,6 +201,8 @@ fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit,
                     Text("-" + clock(length - shown), style = MaterialTheme.typography.labelMedium, color = palette.muted)
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            controls()
         }
     }
 }
@@ -215,7 +222,7 @@ fun NowPlayingSetupDialog(setup: NowPlayingSetup, onPin: (String) -> Unit, onRet
         onDismissRequest = { },
         title = { Text(stringResource(R.string.now_playing_setup)) },
         text = {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 when (setup) {
                     is NowPlayingSetup.EnterPin -> {
                         Text(stringResource(if (setup.lastWasWrong) R.string.now_playing_pin_wrong else R.string.now_playing_pin))
@@ -258,7 +265,7 @@ fun CoverQuestionDialog(server: String, onAnswer: (Boolean) -> Unit, onLater: ()
     AlertDialog(
         onDismissRequest = onLater,
         title = { Text(stringResource(R.string.covers_question)) },
-        text = { Text(stringResource(R.string.covers_question_body, server)) },
+        text = { Text(stringResource(R.string.covers_question_body, server), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.covers_allow)) } },
         dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.covers_refuse)) } },
     )

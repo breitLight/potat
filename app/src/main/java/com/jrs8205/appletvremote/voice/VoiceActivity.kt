@@ -17,6 +17,7 @@ import com.jrs8205.appletvremote.control.VoiceResult
 import com.jrs8205.appletvremote.protocol.companion.ConnectionState
 import com.jrs8205.appletvremote.quick.OpenActivity
 import com.jrs8205.appletvremote.quick.QuickControl
+import com.jrs8205.appletvremote.quick.SearchActivity
 import com.jrs8205.appletvremote.remote.RemoteController
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -75,6 +76,7 @@ class VoiceActivity : ComponentActivity() {
         is VoiceCommand.Media -> controller.media(command.command)
         is VoiceCommand.Open -> startActivity(OpenActivity.intent(this, command.app.id))
         is VoiceCommand.Search -> controller.search(command.text)
+        is VoiceCommand.SearchIn -> startActivity(SearchActivity.intent(this, command.app, command.text))
         is VoiceCommand.TypeText -> controller.sendText(command.text)
         VoiceCommand.Sleep -> controller.sleepTv()
         VoiceCommand.Wake -> controller.wakeAndConnect()
@@ -87,6 +89,7 @@ class VoiceActivity : ComponentActivity() {
         is VoiceCommand.Media -> getString(R.string.voice_done)
         is VoiceCommand.Open -> getString(R.string.voice_opening, command.app.name)
         is VoiceCommand.Search -> getString(R.string.voice_searching, command.text)
+        is VoiceCommand.SearchIn -> getString(R.string.voice_searching_in, command.app.name, command.text)
         is VoiceCommand.TypeText -> getString(R.string.voice_typing, command.text)
         VoiceCommand.Sleep -> getString(R.string.voice_sleep)
         VoiceCommand.Wake -> getString(R.string.voice_wake)

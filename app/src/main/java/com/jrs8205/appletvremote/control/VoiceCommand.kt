@@ -10,6 +10,8 @@ sealed interface VoiceCommand {
     data class Media(val command: MediaCommand) : VoiceCommand
     data class Open(val app: TvApp) : VoiceCommand
     data class Search(val text: String) : VoiceCommand
+    /** A search in [app]'s own search rather than the TV's. */
+    data class SearchIn(val app: TvApp, val text: String) : VoiceCommand
     data class TypeText(val text: String) : VoiceCommand
     data object Sleep : VoiceCommand
     data object Wake : VoiceCommand
@@ -52,6 +54,7 @@ object VoiceCommandParser {
         direction(text)?.let { return VoiceResult.Understood(it) }
         if (unfinished.matches(text)) return VoiceResult.NotUnderstood
 
+        appSearch(original, apps)?.let { return VoiceResult.Understood(it) }
         after(original, "open", "launch", "start", "go to", "switch to")?.let { name ->
             val app = findApp(name, apps) ?: return VoiceResult.AppNotFound(name)
             return VoiceResult.Understood(VoiceCommand.Open(app))
@@ -65,6 +68,17 @@ object VoiceCommandParser {
         // Just the name of an app opens it, but only on an exact match: "music video" is not a request for Music.
         apps.firstOrNull { squash(it.name) == squash(text) }?.let { return VoiceResult.Understood(VoiceCommand.Open(it)) }
         return VoiceResult.NotUnderstood
+    }
+
+    private val inAppFirst = Regex("^(?:please )?search (?:in |on )?(.+?) for (.+)$", RegexOption.IGNORE_CASE)
+    private val inAppLast = Regex("^(?:please )?(?:(?:search for|search|find|look for|look up|play|watch) )?(.+) (?:in|on) (.+)$", RegexOption.IGNORE_CASE)
+
+    /** "Search Plex for Bob's Burgers" or "Bob's Burgers on Plex", for the apps that can be searched. */
+    private fun appSearch(original: String, apps: List<TvApp>): VoiceCommand? {
+        fun searchable(name: String) = findApp(name, apps)?.takeIf(AppSearch::covers)
+        inAppFirst.find(original)?.destructured?.let { (name, text) -> searchable(name)?.let { return VoiceCommand.SearchIn(it, text) } }
+        inAppLast.find(original)?.destructured?.let { (text, name) -> searchable(name)?.let { return VoiceCommand.SearchIn(it, text) } }
+        return null
     }
 
     private fun fixed(text: String): VoiceCommand? = when (text) {

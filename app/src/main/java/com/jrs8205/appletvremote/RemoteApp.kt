@@ -34,6 +34,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.jrs8205.appletvremote.control.LinkResult
+import com.jrs8205.appletvremote.control.AppSearch
+import com.jrs8205.appletvremote.control.TvApp
 import com.jrs8205.appletvremote.control.TvLink
 import com.jrs8205.appletvremote.data.AppIcon
 import com.jrs8205.appletvremote.data.AppsRepository
@@ -184,6 +186,19 @@ class AppContainer(private val context: Context) {
         appScope.launch { offerShared(SharedTitle(link, name, afterWaking { openLink(link) })) }
     }
 
+    /** Has [app] on the TV search for [text], after turning the TV on when [wake] says so. Runs on without a screen. */
+    fun searchIn(app: TvApp, text: String, wake: Boolean) {
+        val link = AppSearch.link(app.id) ?: return
+        appScope.launch {
+            val result = remoteController.searchIn(text, settingsRepository.settings.first().answerPrompt) {
+                if (wake) afterWaking { remoteController.openLink(listOf(link)) } else remoteController.openLink(listOf(link))
+            }
+            if (result == null) toast(context.getString(R.string.app_search_no_field, app.name)) else report(result)
+        }
+    }
+
+    private suspend fun toast(text: String) = withContext(Dispatchers.Main) { Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show() }
+
     private suspend fun send(id: String): LinkResult {
         val link = if (TvLink.isLink(id)) TvLink.find(id) else null
         return if (link != null) openLink(link) else remoteController.openApp(id)
@@ -195,7 +210,7 @@ class AppContainer(private val context: Context) {
             LinkResult.REFUSED -> R.string.link_refused_short
             LinkResult.UNREACHABLE -> R.string.widget_unreachable
         }
-        withContext(Dispatchers.Main) { Toast.makeText(context.applicationContext, problem, Toast.LENGTH_LONG).show() }
+        toast(context.getString(problem))
     }
 
     suspend fun openLink(link: TvLink): LinkResult =

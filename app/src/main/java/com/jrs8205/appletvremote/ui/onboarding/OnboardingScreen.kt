@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.data.SettingsRepository
@@ -55,7 +57,7 @@ fun OnboardingScreen(settingsRepository: SettingsRepository) {
     ) {
         // The launcher icon keeps a wide empty margin; the offset lines the TV up with the text.
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(200.dp).offset(x = (-48).dp))
-        Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.onboarding_body), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))

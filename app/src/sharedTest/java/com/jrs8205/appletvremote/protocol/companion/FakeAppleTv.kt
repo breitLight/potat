@@ -1,5 +1,11 @@
 package com.jrs8205.appletvremote.protocol.companion
 
+import com.dd.plist.BinaryPropertyListWriter
+import com.dd.plist.NSArray
+import com.dd.plist.NSData
+import com.dd.plist.NSDictionary
+import com.dd.plist.NSString
+import com.dd.plist.UID
 import com.jrs8205.appletvremote.protocol.opack.Opack
 import com.jrs8205.appletvremote.protocol.pairing.FakeAccessory
 import java.io.BufferedOutputStream
@@ -61,6 +67,13 @@ class FakeAppleTv(val accessory: FakeAccessory = FakeAccessory(), listenPort: In
         "_sessionStart" -> mapOf("_sid" to remoteSid)
         "FetchAttentionState" -> mapOf("state" to 3L)
         else -> emptyMap()
+    }
+
+    /** What a focused text field looks like to the app: any archive that names its session. */
+    fun focusedField(): ByteArray = NSDictionary().let { root ->
+        root.put("\$top", NSDictionary().apply { put("sessionUUID", UID("", byteArrayOf(1))) })
+        root.put("\$objects", NSArray(NSString("\$null"), NSData(ByteArray(16) { it.toByte() })))
+        BinaryPropertyListWriter.writeToArray(root)
     }
 
     fun sendEvent(name: String, content: Map<String, Any?>) {

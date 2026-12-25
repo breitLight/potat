@@ -56,6 +56,8 @@ data class RemoteState(
     val systemStatus: SystemStatus = SystemStatus.UNKNOWN,
     val media: MediaCapabilities = MediaCapabilities(0),
     val keyboard: TextInputState? = null,
+    /** While the app itself fills in a search on the TV, a text field gaining focus there is no reason to ask for text. */
+    val searching: Boolean = false,
     val wakingTv: Boolean = false,
     /** Power taps waiting behind a connect attempt for their decision, which may start a wake-up. */
     val queuedPowerTaps: Int = 0,
@@ -114,6 +116,12 @@ class RemoteController(
         val settleMs: Long = 5_000,
         /** How long the TV takes to put up its question about opening another app. */
         val promptMs: Long = 2_000,
+        /** How long an app may take to show its search, a choice of profiles included. */
+        val appSearchMs: Long = 40_000,
+        /** Before that a text field in focus may still be the one of the screen before. */
+        val appSearchOpenMs: Long = 1_200,
+        /** How long the TV goes on reporting the field after the text is in. */
+        val keyboardQuietMs: Long = 3_000,
     )
     private val _state = MutableStateFlow(RemoteState())
     val state: StateFlow<RemoteState> = _state.asStateFlow()
@@ -412,8 +420,11 @@ class RemoteController(
             answer(LinkResult.OPENED)
             if (answerPrompt && !scheme.startsWith("http", ignoreCase = true)) {
                 delay(timings.promptMs)
-                log.log { "answering the TV's question" }
-                pressButton(HidButton.SELECT)
+                // With a text field in focus there is no question, and OK would type the letter under the cursor.
+                if (textInputState() == null) {
+                    log.log { "answering the TV's question" }
+                    pressButton(HidButton.SELECT)
+                }
             }
             return@ask
         }
@@ -442,6 +453,37 @@ class RemoteController(
             true
         }
         if (typed == null) throw CompanionException.Protocol("Search did not offer a text field")
+    }
+
+    /**
+     * Opens an app's own search with [open], then types [text] there; null when no text field turned up. Every step
+     * is queued by itself, so the remote keeps working in between: the app may first ask who is watching.
+     */
+    suspend fun searchIn(text: String, answerPrompt: Boolean, open: suspend () -> LinkResult): LinkResult? {
+        _state.update { it.copy(searching = true) }
+        try {
+            val opened = open()
+            if (opened != LinkResult.OPENED) return opened
+            delay(timings.appSearchOpenMs)
+            var toAnswer = answerPrompt
+            val answerAt = System.nanoTime() + (timings.promptMs - timings.appSearchOpenMs).coerceAtLeast(0) * 1_000_000
+            return withTimeoutOrNull(timings.appSearchMs) {
+                while (!ask(false) { answer -> answer(trySendText(text)) }) {
+                    if (toAnswer && System.nanoTime() >= answerAt) {
+                        toAnswer = false
+                        log.log { "answering the TV's question" }
+                        press(HidButton.SELECT)
+                    }
+                    delay(timings.searchPollMs)
+                }
+                LinkResult.OPENED
+            }.also { if (it == null) log.log { "the app's search did not offer a text field" } }
+        } finally {
+            scope.launch {
+                delay(timings.keyboardQuietMs)
+                _state.update { it.copy(searching = false) }
+            }
+        }
     }
 
     private suspend fun CompanionClient.trySendText(text: String): Boolean = try {

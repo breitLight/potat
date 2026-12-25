@@ -290,6 +290,10 @@ class RemoteWidget : AppWidgetProvider() {
                 R.id.widget_status,
                 content.detail?.takeIf { content.headline != null } ?: context.getString(if (state.device == null) R.string.tile_not_paired else QuickControlService.statusRes(state)),
             )
+            // With very large text only the title fits.
+            val large = context.resources.configuration.fontScale > 1.3f
+            views.setViewVisibility(R.id.widget_status, if (large) View.GONE else View.VISIBLE)
+            if (large) views.setInt(R.id.widget_name, "setMaxLines", 1)
             views.setViewVisibility(R.id.widget_art, if (content.art == null) View.GONE else View.VISIBLE)
             views.setImageViewBitmap(R.id.widget_art, content.art)
             views.setOnClickPendingIntent(R.id.widget_title, QuickControl.openApp(context))
