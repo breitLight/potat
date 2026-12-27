@@ -49,6 +49,8 @@ data class Settings(
     /** Whether covers may be fetched from the web address an app on the TV names; null until the user has been asked. */
     val coverDownloads: Boolean? = null,
     val appButtons: AppButtons = AppButtons.SUGGESTED,
+    /** Whether the centre of the d-pad has been pressed once, after which it no longer says what it does. */
+    val padCenterUsed: Boolean = false,
 ) {
     val hapticsEnabled: Boolean get() = hapticStrength != HapticStrength.OFF
 }
@@ -77,6 +79,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             nowPlayingOfferDismissed = prefs[NOW_PLAYING_OFFER_DISMISSED] ?: false,
             coverDownloads = prefs[COVER_DOWNLOADS],
             appButtons = AppButtons.entries.firstOrNull { it.name == prefs[APP_BUTTONS] } ?: AppButtons.SUGGESTED,
+            padCenterUsed = prefs[PAD_CENTER_USED] ?: false,
         )
     }
 
@@ -97,6 +100,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setWidgetShowsPlaying(enabled: Boolean) = dataStore.edit { it[WIDGET_SHOWS_PLAYING] = enabled }
     suspend fun setWidgetApps(ids: List<String>?) = dataStore.edit { if (ids == null) it.remove(WIDGET_APPS) else it[WIDGET_APPS] = JSONArray(ids).toString() }
     suspend fun setNowPlayingOfferDismissed() = dataStore.edit { it[NOW_PLAYING_OFFER_DISMISSED] = true }
+    suspend fun setPadCenterUsed() = dataStore.edit { it[PAD_CENTER_USED] = true }
     suspend fun setCoverDownloads(allowed: Boolean) = dataStore.edit { it[COVER_DOWNLOADS] = allowed }
 
     /** Up to 1.2 the app could store an LG TV's address and access key; nothing uses them any more. */
@@ -122,6 +126,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val WIDGET_SHOWS_PLAYING = booleanPreferencesKey("widget_shows_playing")
         val WIDGET_APPS = stringPreferencesKey("widget_apps")
         val NOW_PLAYING_OFFER_DISMISSED = booleanPreferencesKey("now_playing_offer_dismissed")
+        val PAD_CENTER_USED = booleanPreferencesKey("pad_center_used")
         val COVER_DOWNLOADS = booleanPreferencesKey("cover_downloads")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")
     }

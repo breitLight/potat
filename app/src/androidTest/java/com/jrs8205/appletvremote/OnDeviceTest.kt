@@ -43,6 +43,7 @@ import com.jrs8205.appletvremote.control.RemoteAction
 import com.jrs8205.appletvremote.data.AppIcon
 import com.jrs8205.appletvremote.data.ColorWay
 import com.jrs8205.appletvremote.data.HapticStrength
+import com.jrs8205.appletvremote.data.NavigationMode
 import com.jrs8205.appletvremote.data.PairedDevice
 import com.jrs8205.appletvremote.protocol.companion.ConnectionState
 import com.jrs8205.appletvremote.protocol.companion.FakeAppleTv
@@ -69,6 +70,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -220,6 +222,32 @@ class OnDeviceTest {
         }
         container.settingsRepository.setColorWay(ColorWay.DEFAULT)
         instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    @Test
+    fun theDpadSaysWhatItsCentreDoesUntilItIsUsed() = waiting(limitMs = 180_000) {
+        container.settingsRepository.setNavigationMode(NavigationMode.DPAD)
+        try {
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            container.remoteController.state.first { it.connection == ConnectionState.Ready }
+            Thread.sleep(1_500)
+            shot("dpad_hint")
+            val label = context.getString(R.string.cd_click_pad)
+            val pad = Rect().also { bounds -> nodes().first { it.contentDescription?.toString() == label }.getBoundsInScreen(bounds) }
+            // An arrow leaves the hint where it is.
+            tap(pad.exactCenterX(), pad.top + pad.height() * 0.08f)
+            awaitPress(HidButton.UP)
+            Thread.sleep(500)
+            assertFalse(container.settingsRepository.settings.first().padCenterUsed)
+            tap(pad.exactCenterX(), pad.exactCenterY())
+            awaitPress(HidButton.SELECT)
+            container.settingsRepository.settings.first { it.padCenterUsed }
+            Thread.sleep(1_500)
+            shot("dpad_used")
+            instrumentation.runOnMainSync { activity.finish() }
+        } finally {
+            container.settingsRepository.setNavigationMode(NavigationMode.TOUCHPAD)
+        }
     }
 
     @Test
@@ -870,9 +898,12 @@ class OnDeviceTest {
                 }
                 tapText("Version history")
                 val version = "The first version on Google Play"
+                // The first version is at the end of a list that grows with every release, so it may need scrolling to.
+                val untilFirst = System.currentTimeMillis() + 40_000
                 while (texts().none { version in it }) {
-                    check(System.currentTimeMillis() < until) { "no version history; screen shows ${texts()}" }
-                    Thread.sleep(300)
+                    check(System.currentTimeMillis() < untilFirst) { "no version history; screen shows ${texts()}" }
+                    nodes().filter { it.isScrollable }.maxByOrNull { node -> Rect().also(node::getBoundsInScreen).height() }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    Thread.sleep(1_000)
                 }
                 shot("history")
             }

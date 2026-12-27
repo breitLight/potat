@@ -47,6 +47,8 @@
 
     <string name="remote_select">OK</string>
     <string name="remote_select_hold">Hold OK</string>
+    <string name="pad_hint_tap">Tap for OK</string>
+    <string name="pad_hint_hold">Hold for options</string>
     <string name="cd_back">Back</string>
     <string name="cd_home">Home</string>
     <string name="cd_up">Up</string>

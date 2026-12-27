@@ -4,8 +4,9 @@ Everything is included. The widget, the app launcher and now playing are part of
 
 ON YOUR HOME SCREEN
 • A widget you can resize, from one row of buttons to a full remote
-• Wide widgets can show the title and cover of what’s playing
-• Give the widget its own look, or make its background see-through
+• A second widget for what’s playing, with its cover, title, pause and skip
+• Choose which apps the widgets show
+• Give the widgets a look of their own, or make their background see-through
 
 EASY TO SET UP
 Open Potat, pick your TV from the list, and type the PIN it shows. There is nothing to install on the TV.
@@ -21,7 +22,7 @@ NOW PLAYING
 See the title, cover and progress of what’s on, and drag to another moment. Pause, seek and change the volume from the notification shade too. This takes one more PIN from your TV, and what appears depends on what each TV app shares.
 
 YOUR TV APPS
-Open any app in your Apple TV’s list with a tap. Star your favorites to put them on the widget and in the menu of Potat’s icon. Quick Settings tiles play, pause and open the remote.
+Open any app in your Apple TV’s list with a tap. Star your favorites to put them on the widgets and in the menu of Potat’s icon. Quick Settings tiles play, pause and open the remote.
 
 FIFTEEN LOOKS
 Choose a silver aluminum body with black buttons, dark and light colors, or a look that follows your wallpaper.

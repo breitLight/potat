@@ -42,6 +42,9 @@ class RemoteViewModel(private val container: AppContainer) : ViewModel() {
     fun dismissNowPlayingOffer() {
         viewModelScope.launch { container.settingsRepository.setNowPlayingOfferDismissed() }
     }
+    fun padCenterUsed() {
+        if (!settings.value.padCenterUsed) viewModelScope.launch { container.settingsRepository.setPadCenterUsed() }
+    }
     fun launch(app: TvApp) = container.open(app.id)
     fun press(button: HidButton) = container.remoteController.press(button)
     fun hold(button: HidButton, holdMs: Long) = container.remoteController.press(button, holdMs)

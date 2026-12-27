@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,9 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -64,7 +69,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +99,18 @@ private fun positionOf(playing: NowPlaying): Double? {
     return position
 }
 
+/** The same in whole seconds, so that it changes no more often than a clock does. */
+@Composable
+private fun secondOf(playing: NowPlaying): State<Long> = produceState(playing.wholeSecond(), playing) {
+    while (true) {
+        value = playing.wholeSecond()
+        if (playing.status != PlaybackStatus.PLAYING) break
+        delay(500)
+    }
+}
+
+private fun NowPlaying.wholeSecond(): Long = positionSeconds(System.currentTimeMillis())?.toLong() ?: 0
+
 @Composable
 private fun Cover(art: Bitmap?, modifier: Modifier) {
     val palette = LocalRemotePalette.current
@@ -104,12 +123,12 @@ private fun Cover(art: Bitmap?, modifier: Modifier) {
     }
 }
 
-/** What plays, in one line above the remote; a tap opens the full view. */
+/** What plays and how far along it is, above the remote; a tap opens the full view. */
 @Composable
 fun NowPlayingCard(playing: NowPlaying, art: Bitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalRemotePalette.current
-    // Two lines and the bar under them, at any text size.
-    val height = 74.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    // Two lines, the bar and the times under them, at any text size.
+    val height = 88.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
     val cardShape = RoundedCornerShape(22.dp)
     Row(
         modifier = modifier
@@ -135,15 +154,38 @@ fun NowPlayingCard(playing: NowPlaying, art: Bitmap?, onOpen: () -> Unit, modifi
                 Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onButtonMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val length = playing.durationSeconds
-            val position = positionOf(playing)
-            if (length != null && position != null) {
+            if (length != null && playing.elapsedSeconds != null) {
                 Spacer(Modifier.height(7.dp))
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(palette.onButtonMuted.copy(alpha = 0.3f))) {
-                    Box(Modifier.fillMaxWidth((position / length).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(palette.highlight, CircleShape))
-                }
+                Progress(playing, length)
             }
         }
     }
+}
+
+/**
+ * The bar with the elapsed and the remaining time under it. The second is read only while drawing, so that its passing costs
+ * a redraw of the card and nothing else: no new layout, and no change reported to a screen reader, which has the full view for it.
+ */
+@Composable
+private fun Progress(playing: NowPlaying, length: Double) {
+    val palette = LocalRemotePalette.current
+    val second = secondOf(playing)
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", color = palette.onButtonMuted)
+    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Spacer(
+        Modifier.fillMaxWidth().height(6.dp + lineHeight).drawBehind {
+            val at = second.value
+            val bar = 3.dp.toPx()
+            val round = CornerRadius(bar / 2)
+            drawRoundRect(palette.onButtonMuted.copy(alpha = 0.3f), size = Size(size.width, bar), cornerRadius = round)
+            drawRoundRect(palette.highlight, size = Size(size.width * (at / length).toFloat().coerceIn(0f, 1f), bar), cornerRadius = round)
+            val top = 6.dp.toPx()
+            drawText(measurer.measure(clock(at.toDouble()), style, maxLines = 1), topLeft = Offset(0f, top))
+            val left = measurer.measure("-" + clock(length - at), style, maxLines = 1)
+            drawText(left, topLeft = Offset(size.width - left.size.width, top))
+        },
+    )
 }
 
 /** Offered once, in the same place, as long as the second pairing is missing. */

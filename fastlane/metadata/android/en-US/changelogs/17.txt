@@ -1,0 +1,6 @@
+A second widget, “Now playing”: cover, title, pause and skip.
+Hold Plex or YouTube under Apps for more: Plex Home, Plex Watchlist and Play Watch later.
+Choose which apps the widgets show: Settings > Customize the widget.
+A fresh design and icon, with a clearer D-pad.
+The now playing card on the remote shows the time played and the time left.
+The light under the TV’s name is dull green while the TV sleeps, and red when something is wrong.

@@ -66,8 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -256,6 +256,8 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
                             haptics = haptics,
                             contentDescription = stringResource(R.string.cd_click_pad),
                             size = padSize,
+                            centerHint = !settings.padCenterUsed,
+                            onCenterUsed = viewModel::padCenterUsed,
                         )
                         Spacer(Modifier.height(16.dp))
                         Column(Modifier.widthIn(max = 400.dp).fillMaxWidth().padding(horizontal = side), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -370,7 +372,7 @@ private fun PlayButton(playState: PlayState?, size: Dp, haptics: Boolean, onTap:
 private const val PLAYING_WAIT_MS = 8_000L
 
 /** Everything on the screen but the pad, with a title playing and all the gaps at their smallest. */
-private val AROUND_PAD = 516.dp
+private val AROUND_PAD = 530.dp
 
 /** Taps skip by [seconds]; holding keeps the remote's left or right button down, which rewinds or fast-forwards. */
 @Composable
@@ -410,31 +412,26 @@ private fun SkipGlyph(seconds: Int, forward: Boolean) {
     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 2.dp.toPx()
-            val inset = stroke * 1.5f
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            if (forward) {
-                drawArc(color, startAngle = -90f, sweepAngle = 275f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-                val tipX = size.width / 2f + 1.5.dp.toPx()
-                val tipY = inset
-                val head = 3.6.dp.toPx()
-                val arrow = Path().apply {
-                    moveTo(tipX - head, tipY - head * 0.85f)
-                    lineTo(tipX, tipY)
-                    lineTo(tipX - head, tipY + head * 0.85f)
+            val radius = 11.dp.toPx()
+            val top = center.y - radius
+            // Drawn for skipping forward, mirrored for skipping back. The arc ends in the arrowhead; the gap is in front of it.
+            scale(scaleX = if (forward) 1f else -1f, scaleY = 1f) {
+                drawArc(
+                    color,
+                    startAngle = -90f,
+                    sweepAngle = -285f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, top),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+                val head = Path().apply {
+                    moveTo(center.x, top - 4.dp.toPx())
+                    lineTo(center.x + 4.5.dp.toPx(), top)
+                    lineTo(center.x, top + 4.dp.toPx())
+                    close()
                 }
-                drawPath(arrow, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            } else {
-                drawArc(color, startAngle = -90f, sweepAngle = -275f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-                val tipX = size.width / 2f - 1.5.dp.toPx()
-                val tipY = inset
-                val head = 3.6.dp.toPx()
-                val arrow = Path().apply {
-                    moveTo(tipX + head, tipY - head * 0.85f)
-                    lineTo(tipX, tipY)
-                    lineTo(tipX + head, tipY + head * 0.85f)
-                }
-                drawPath(arrow, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(head, color)
             }
         }
         Text(

@@ -5,7 +5,7 @@ https://github.com/breitLight/potat/releases
 
 Based on Apple TV Remote by jrs8205
 https://github.com/jrs8205/Apple-tv-remote
-Changed since December 2026: new name and design, widget, tiles, shortcuts, app launcher, voice commands, now playing and color looks. The LG television feature was removed.
+Changed since December 2026: new name and design, widgets, tiles, shortcuts, app launcher, shared links, voice commands, now playing, color looks and icons. The LG television feature was removed.
 
 Independent app, not made, endorsed or sponsored by Apple. Apple TV, AirPlay and Siri are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
 

@@ -7,16 +7,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -29,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -38,13 +44,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.data.NavigationMode
 import com.jrs8205.appletvremote.protocol.companion.HidButton
@@ -70,7 +80,8 @@ interface ClickPadActions {
  * A tap without movement selects in every mode; holding still instead holds OK, which on the
  * tvOS home screen opens the app options (edit, move to a folder, delete). In d-pad mode an arrow
  * held still stays down until the finger lifts, as on the Siri Remote: menus keep scrolling and
- * video rewinds or fast-forwards.
+ * video rewinds or fast-forwards. While [centerHint] is set, the centre of the d-pad says what it
+ * does; [onCenterUsed] is called whenever that centre is pressed.
  */
 @Composable
 fun ClickPad(
@@ -80,10 +91,13 @@ fun ClickPad(
     contentDescription: String,
     modifier: Modifier = Modifier,
     size: Dp = 220.dp,
+    centerHint: Boolean = false,
+    onCenterUsed: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val current by rememberUpdatedState(actions)
+    val centerUsed by rememberUpdatedState { if (mode == NavigationMode.DPAD) onCenterUsed() }
     val palette = LocalRemotePalette.current
     var finger by remember { mutableStateOf<Offset?>(null) }
     var glowAt by remember { mutableStateOf(Offset.Zero) }
@@ -112,8 +126,8 @@ fun ClickPad(
             .border(1.dp, palette.edge, CircleShape)
             .semantics {
                 this.contentDescription = contentDescription
-                onClick(selectLabel) { current.click(HidButton.SELECT); true }
-                onLongClick(holdLabel) { current.hold(HidButton.SELECT); true }
+                onClick(selectLabel) { current.click(HidButton.SELECT); centerUsed(); true }
+                onLongClick(holdLabel) { current.hold(HidButton.SELECT); centerUsed(); true }
                 customActions = directions.map { (label, button) -> CustomAccessibilityAction(label) { current.click(button); true } }
             }
             .pointerInput(Unit) {
@@ -135,7 +149,7 @@ fun ClickPad(
                     down.consume()
                     val bounds = Rect(Offset.Zero, Size(this.size.width.toFloat(), this.size.height.toFloat()))
                     val tapButton = when (mode) {
-                        NavigationMode.DPAD -> when (padRegion(down.position, bounds)) {
+                        NavigationMode.DPAD -> when (padRegion(down.position, bounds, PAD_CENTER)) {
                             PadRegion.CENTER -> HidButton.SELECT
                             PadRegion.UP -> HidButton.UP
                             PadRegion.DOWN -> HidButton.DOWN
@@ -210,6 +224,7 @@ fun ClickPad(
                             if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (tapButton == HidButton.SELECT) {
                                 current.hold(HidButton.SELECT)
+                                centerUsed()
                             } else {
                                 heldDown = tapButton
                                 current.buttonDown(tapButton)
@@ -229,11 +244,38 @@ fun ClickPad(
                     if (!held && travelled <= tapSlopPx) {
                         tick()
                         current.click(tapButton)
+                        if (tapButton == HidButton.SELECT) centerUsed()
                     }
                 }
             },
     ) {
         PadDecoration(mode, touched = finger != null, glowAt = glowAt)
+        val hint by animateFloatAsState(if (centerHint && mode == NavigationMode.DPAD) 1f else 0f, tween(420), label = "hint")
+        if (hint > 0f) CenterHint(size, Modifier.align(Alignment.Center).graphicsLayer { alpha = hint })
+    }
+}
+
+/** What the centre does, inside its ring. Screen readers have the pad's own actions instead. */
+@Composable
+private fun CenterHint(padSize: Dp, modifier: Modifier) {
+    val palette = LocalRemotePalette.current
+    val density = LocalDensity.current
+    // The words have to stay inside the ring, so they follow the pad's size and only a little of the phone's text size.
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+        Column(
+            modifier = modifier
+                .size(padSize * PAD_CENTER)
+                .background(palette.onButton.copy(alpha = 0.10f), CircleShape)
+                .border(1.5.dp, palette.onButton.copy(alpha = 0.75f), CircleShape)
+                .clearAndSetSemantics {},
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val large = (padSize.value * 0.047f).sp
+            val small = (padSize.value * 0.037f).sp
+            Text(stringResource(R.string.pad_hint_tap), color = palette.onButton, fontSize = large, lineHeight = large * 1.25f, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(stringResource(R.string.pad_hint_hold), color = palette.onButtonMuted, fontSize = small, lineHeight = small * 1.35f, letterSpacing = 0.sp, maxLines = 1)
+        }
     }
 }
 
@@ -256,7 +298,7 @@ private fun PadDecoration(mode: NavigationMode, touched: Boolean, glowAt: Offset
                 style = Stroke(width = rimStroke),
             )
             // The touch surface sits inside the ring, dished the other way.
-            val inner = radius * 0.66f
+            val inner = radius * PAD_SURFACE
             drawCircle(
                 Brush.verticalGradient(listOf(lerp(palette.pad, Color.Black, 0.35f), lerp(palette.pad, Color.White, 0.07f)), startY = center.y - inner, endY = center.y + inner),
                 radius = inner,
@@ -273,12 +315,13 @@ private fun PadDecoration(mode: NavigationMode, touched: Boolean, glowAt: Offset
             )
         }
         if (mode == NavigationMode.DPAD) {
-            drawCircle(ring, radius = radius * 0.38f, center = center, style = Stroke(width = 1.5.dp.toPx()))
-            val arm = radius * 0.72f
+            drawCircle(ring, radius = radius * PAD_CENTER, center = center, style = Stroke(width = 1.5.dp.toPx()))
             val half = radius * 0.07f
+            // The middle of each arrow: halfway across the ring where there is one, else between the circle and the edge.
+            val middle = radius * if (palette.metal) (1f + PAD_SURFACE) / 2f else 0.745f
             listOf(0f, 90f, 180f, 270f).forEach { angle ->
                 rotate(angle, center) {
-                    val tip = Offset(center.x, center.y - arm - half)
+                    val tip = Offset(center.x, center.y - middle - half * 0.65f)
                     val path = Path().apply {
                         moveTo(tip.x - half * 1.3f, tip.y + half * 1.3f)
                         lineTo(tip.x, tip.y)
@@ -300,6 +343,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.rotate(degrees: Flo
     drawContext.transform.rotate(-degrees, pivot)
 }
 
+/** How far the d-pad's OK reaches, as a share of the pad. */
+private const val PAD_CENTER = 0.38f
+/** How far the touch surface reaches, as a share of the pad. */
+private const val PAD_SURFACE = 0.66f
 private const val TAP_SLOP_DP = 20
 private const val SWIPE_STEP_DP = 56
 private const val TRACKPAD_SCALE_DP = 600

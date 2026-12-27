@@ -1,6 +1,6 @@
 # Potat
 
-A remote for Apple TV on Android, built around the phone's own surfaces: a resizable home screen widget,
+A remote for Apple TV on Android, built around the phone's own surfaces: resizable home screen widgets,
 Quick Settings tiles, icon shortcuts and lock screen controls. It talks to the Apple TV directly over the
 home network. No account, no ads, no tracking and no cloud service.
 
@@ -13,7 +13,7 @@ Independent app, not made, endorsed or sponsored by Apple.
 
 Potat is a changed version of [Apple TV Remote](https://github.com/jrs8205/Apple-tv-remote) by jrs8205, which
 provides the pairing, the protocol and the remote screen. Changed since December 2026: new name and design,
-widget, tiles, shortcuts, app launcher, shared links, voice commands, now playing, color looks and icons.
+widgets, tiles, shortcuts, app launcher, shared links, voice commands, now playing, color looks and icons.
 The LG television feature was removed. Protocol knowledge for now playing comes from
 [pyatv](https://github.com/postlund/pyatv) (MIT).
 
@@ -22,6 +22,8 @@ The LG television feature was removed. Protocol knowledge for now playing comes 
 `./gradlew :app:assembleRelease` with JDK 21 and Android SDK 37. The result is unsigned; to sign it, add a
 `keystore.properties` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 Needs Android 14 or newer on the phone.
+
+`./gradlew :app:testDebugUnitTest` runs the unit tests, against a simulated TV.
 
 ## Privacy
 

@@ -1,3 +1,8 @@
+1.0.5
+The now playing card on the remote is a little taller and shows the time played and the time left.
+The arrows of the D-pad sit in the middle of the ring, and its center says what it does until you first use it.
+The arrows on the skip buttons point the right way.
+
 1.0.4
 A second widget, “Now playing”: the cover and title of what’s on the TV, with pause and skip. Make it taller for the volume and a larger cover.
 Tap its cover for the now playing view. It can take on a hint of the cover’s color.
