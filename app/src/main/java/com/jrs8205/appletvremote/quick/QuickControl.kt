@@ -35,6 +35,8 @@ object QuickControl {
             RemoteAction.BACK -> controller.press(HidButton.MENU)
             RemoteAction.HOME -> controller.press(HidButton.HOME)
             RemoteAction.PLAY_PAUSE -> controller.press(HidButton.PLAY_PAUSE)
+            RemoteAction.SKIP_BACK -> container.skip(forward = false)
+            RemoteAction.SKIP_FORWARD -> container.skip(forward = true)
             RemoteAction.VOLUME_UP -> controller.press(HidButton.VOLUME_UP)
             RemoteAction.VOLUME_DOWN -> controller.press(HidButton.VOLUME_DOWN)
             RemoteAction.MUTE -> controller.press(HidButton.MUTE)

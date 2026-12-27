@@ -1,0 +1,5 @@
+A second widget, “Now playing”: the cover and title of what’s on the TV, with pause and skip. Make it taller for the volume and a larger cover.
+Hold Plex or YouTube under Apps for more: Plex Home, Plex Watchlist and Play Watch later. Each can have its own icon on the home screen.
+Choose which apps the widgets show: Settings > Customize the widget.
+A fresh design and icon.
+The light under the TV’s name is dull green while the TV sleeps, and red when something is wrong.

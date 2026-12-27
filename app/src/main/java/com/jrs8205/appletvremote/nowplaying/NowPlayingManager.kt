@@ -6,6 +6,7 @@ import com.jrs8205.appletvremote.protocol.airplay.AirPlayPairing
 import com.jrs8205.appletvremote.protocol.airplay.Artwork
 import com.jrs8205.appletvremote.protocol.airplay.NowPlaying
 import com.jrs8205.appletvremote.protocol.airplay.NowPlayingSession
+import com.jrs8205.appletvremote.protocol.airplay.coverTag
 import com.jrs8205.appletvremote.protocol.airplay.isRejectedPairing
 import com.jrs8205.appletvremote.protocol.companion.ConnectionState
 import com.jrs8205.appletvremote.protocol.companion.SocketConnector
@@ -55,6 +56,9 @@ data class NowPlayingState(
     val artwork: Artwork? = null,
 )
 
+/** The server answered, but not with a cover; [message] holds no address. When [final], asking again would not change the answer. */
+class CoverRefused(message: String, val final: Boolean) : Exception(message)
+
 sealed interface NowPlayingSetup {
     data object Idle : NowPlayingSetup
     data object Starting : NowPlayingSetup
@@ -74,11 +78,14 @@ class NowPlayingManager(
     private val log: ConnectionLog,
     /** Whether the user lets covers be fetched from the web; null as long as nobody has asked. */
     private val coverDownloads: Flow<Boolean?> = flowOf(false),
+    /** Loads what is at an address, or throws. */
     private val fetchImage: suspend (url: String) -> ByteArray? = { null },
     private val port: () -> Int = { AIRPLAY_PORT },
     private val firstRetryMs: Long = 2_000,
     private val lastRetryMs: Long = 60_000,
     private val artworkPatienceMs: Long = 4_000,
+    private val artworkRetriesMs: List<Long> = NowPlayingSession.ARTWORK_RETRIES_MS,
+    private val downloadRetriesMs: List<Long> = listOf(2_000, 6_000, 15_000),
 ) {
     private val _state = MutableStateFlow(NowPlayingState())
     private val _setup = MutableStateFlow<NowPlayingSetup>(NowPlayingSetup.Idle)
@@ -110,7 +117,7 @@ class NowPlayingManager(
         var pause = firstRetryMs
         while (true) {
             _state.value = NowPlayingState(NowPlayingLink.CONNECTING)
-            val current = NowPlayingSession(connector, host, port(), credentials, clientName, log)
+            val current = NowPlayingSession(connector, host, port(), credentials, clientName, log, artworkRetriesMs = artworkRetriesMs)
             try {
                 coroutineScope {
                     val mirror = launch { mirror(current) }
@@ -151,7 +158,7 @@ class NowPlayingManager(
                 delay(artworkPatienceMs)
                 if (session.artwork.value?.id == id) return@collectLatest
                 if (allowed == true) {
-                    fetchImage(url)?.let { downloaded.value = Artwork(id, it) }
+                    download(id, url) { session.artwork.value?.id == id }?.let { downloaded.value = it }
                 } else {
                     try {
                         _coverQuestion.value = runCatching { URI(url).host }.getOrNull() ?: return@collectLatest
@@ -167,6 +174,26 @@ class NowPlayingManager(
         }.collect { (playing, artwork) ->
             if (_state.value.link == NowPlayingLink.CONNECTED) _state.value = NowPlayingState(NowPlayingLink.CONNECTED, playing, artwork)
         }
+    }
+
+    /** Tries again after a failure that may pass, until the TV has sent the cover itself. */
+    private suspend fun download(id: String, url: String, arrived: () -> Boolean): Artwork? {
+        for (attempt in 0..downloadRetriesMs.size) {
+            if (attempt > 0) delay(downloadRetriesMs[attempt - 1])
+            if (arrived()) return null
+            try {
+                val image = fetchImage(url) ?: return null
+                log.log { "cover: ${coverTag(id)} from the web, try ${attempt + 1}: ${image.size} bytes" }
+                return Artwork(id, image)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Messages of other failures can hold the whole address.
+                log.log { "cover: ${coverTag(id)} from the web, try ${attempt + 1} failed: ${if (e is CoverRefused) e.message else e.javaClass.simpleName}" }
+                if (e is CoverRefused && e.final) return null
+            }
+        }
+        return null
     }
 
     fun seek(seconds: Double) {

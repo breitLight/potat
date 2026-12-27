@@ -9,24 +9,30 @@ import android.graphics.drawable.Icon as SystemIcon
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -40,6 +46,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -47,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +67,7 @@ import com.jrs8205.appletvremote.data.HapticStrength
 import com.jrs8205.appletvremote.data.NavigationMode
 import com.jrs8205.appletvremote.nowplaying.NowPlayingLink
 import com.jrs8205.appletvremote.quick.PlayPauseTileService
+import com.jrs8205.appletvremote.quick.PlayingWidget
 import com.jrs8205.appletvremote.quick.RemoteWidget
 import com.jrs8205.appletvremote.quick.WidgetSettingsActivity
 import com.jrs8205.appletvremote.ui.StrengthHaptics
@@ -84,9 +94,9 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
                 },
             )
         },
@@ -96,130 +106,177 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
         ) {
             SectionTitle(stringResource(R.string.settings_connection))
-            ListItem(
-                headlineContent = { Text(device?.name ?: stringResource(R.string.settings_not_paired)) },
-                supportingContent = { device?.let { Text(it.host) } },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(if (device == null) R.string.settings_pair_another else R.string.settings_pair_replace)) },
-                supportingContent = { device?.let { Text(stringResource(R.string.settings_pair_replace_hint, it.name)) } },
-                modifier = Modifier.clickable(onClick = onPairAnother),
-            )
-            if (device != null) {
-                ListItem(headlineContent = { Text(stringResource(R.string.settings_unpair)) }, modifier = Modifier.clickable { confirmForget = true })
+            SettingsCard {
+                ListItem(
+                    colors = cardRowColors(),
+                    headlineContent = { Text(device?.name ?: stringResource(R.string.settings_not_paired), fontWeight = FontWeight.Medium) },
+                    supportingContent = { device?.let { Text(it.host) } },
+                )
+                CardDivider()
+                ListItem(
+                    colors = cardRowColors(),
+                    headlineContent = { Text(stringResource(if (device == null) R.string.settings_pair_another else R.string.settings_pair_replace)) },
+                    supportingContent = { device?.let { Text(stringResource(R.string.settings_pair_replace_hint, it.name)) } },
+                    modifier = Modifier.clickable(onClick = onPairAnother),
+                )
+                if (device != null) {
+                    CardDivider()
+                    ListItem(
+                        colors = cardRowColors(),
+                        headlineContent = { Text(stringResource(R.string.settings_unpair)) },
+                        modifier = Modifier.clickable { confirmForget = true },
+                    )
+                }
             }
-            HorizontalDivider()
 
             SectionTitle(stringResource(R.string.settings_look))
-            LookPicker(settings.colorWay, { it?.let(viewModel::setColorWay) })
-            HorizontalDivider()
+            SettingsCard {
+                LookPicker(settings.colorWay, { it?.let(viewModel::setColorWay) })
+            }
 
             SectionTitle(stringResource(R.string.settings_icon))
-            var icon by remember { mutableStateOf(AppIcon.current(context)) }
-            IconPicker(icon) { chosen ->
-                viewModel.setIcon(chosen)
-                icon = chosen
+            SettingsCard {
+                var icon by remember { mutableStateOf(AppIcon.current(context)) }
+                IconPicker(icon) { chosen ->
+                    viewModel.setIcon(chosen)
+                    icon = chosen
+                }
+                Text(
+                    stringResource(R.string.settings_icon_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
             }
-            Text(
-                stringResource(R.string.settings_icon_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
-            HorizontalDivider()
 
             SectionTitle(stringResource(R.string.settings_navigation_mode))
-            ModeOption(NavigationMode.TOUCHPAD, settings.navigationMode, R.string.settings_mode_touchpad, R.string.settings_mode_touchpad_hint, viewModel::setNavigationMode)
-            ModeOption(NavigationMode.SWIPE, settings.navigationMode, R.string.settings_mode_swipe, R.string.settings_mode_swipe_hint, viewModel::setNavigationMode)
-            ModeOption(NavigationMode.DPAD, settings.navigationMode, R.string.settings_mode_dpad, R.string.settings_mode_dpad_hint, viewModel::setNavigationMode)
-            HorizontalDivider()
+            SettingsCard {
+                ModeOption(NavigationMode.TOUCHPAD, settings.navigationMode, R.string.settings_mode_touchpad, R.string.settings_mode_touchpad_hint, viewModel::setNavigationMode)
+                CardDivider()
+                ModeOption(NavigationMode.SWIPE, settings.navigationMode, R.string.settings_mode_swipe, R.string.settings_mode_swipe_hint, viewModel::setNavigationMode)
+                CardDivider()
+                ModeOption(NavigationMode.DPAD, settings.navigationMode, R.string.settings_mode_dpad, R.string.settings_mode_dpad_hint, viewModel::setNavigationMode)
+            }
 
             SectionTitle(stringResource(R.string.settings_buttons))
-            SkipRow(stringResource(R.string.settings_skip_backward), settings.skipBackwardSeconds, viewModel::setSkipBackward)
-            SkipRow(stringResource(R.string.settings_skip_forward), settings.skipForwardSeconds, viewModel::setSkipForward)
-            SwitchRow(
-                title = stringResource(R.string.settings_volume_hardware),
-                subtitle = stringResource(R.string.settings_volume_hardware_hint),
-                checked = settings.useHardwareVolumeButtons,
-                onChange = viewModel::setHardwareVolume,
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_app_buttons)) },
-                supportingContent = {
-                    ChoiceChips(AppButtons.entries, settings.appButtons, viewModel::setAppButtons) { which ->
-                        stringResource(
-                            when (which) {
-                                AppButtons.SUGGESTED -> R.string.app_buttons_suggested
-                                AppButtons.STARRED -> R.string.app_buttons_starred
-                                AppButtons.OFF -> R.string.app_buttons_off
-                            },
-                        )
-                    }
-                },
-            )
-            HapticRow(settings.hapticStrength) { viewModel.setHaptics(it) }
-            HorizontalDivider()
-
-            NowPlayingSection(viewModel)
-            SwitchRow(
-                title = stringResource(R.string.covers_setting),
-                subtitle = stringResource(R.string.covers_setting_hint),
-                checked = settings.coverDownloads == true,
-                onChange = viewModel::setCoverDownloads,
-            )
-            SwitchRow(
-                title = stringResource(R.string.settings_media_controls),
-                subtitle = stringResource(R.string.settings_media_controls_hint),
-                checked = settings.mediaNotificationEnabled,
-                onChange = { enabled ->
-                    val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                    if (enabled && !granted) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setMediaNotification(enabled)
-                },
-            )
-            HorizontalDivider()
-
-            SectionTitle(stringResource(R.string.settings_links))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_links_how)) },
-                supportingContent = { Text(stringResource(R.string.settings_links_how_hint)) },
-            )
-            SwitchRow(
-                title = stringResource(R.string.settings_answer_prompt),
-                subtitle = stringResource(R.string.settings_answer_prompt_hint),
-                checked = settings.answerPrompt,
-                onChange = { viewModel.setAnswerPrompt(it) },
-            )
-            HorizontalDivider()
-
-            QuickAccessSection(settings.readyMinutes, viewModel::setReadyMinutes)
-            HorizontalDivider()
-
-            SectionTitle(stringResource(R.string.settings_information))
-            ListItem(headlineContent = { Text(stringResource(R.string.settings_privacy)) }, modifier = Modifier.clickable(onClick = onOpenPrivacy))
-            ListItem(headlineContent = { Text(stringResource(R.string.settings_about)) }, modifier = Modifier.clickable(onClick = onOpenAbout))
-            ListItem(headlineContent = { Text(stringResource(R.string.settings_logs)) }, modifier = Modifier.clickable(onClick = onOpenLogs))
-            if (BuildConfig.DEBUG) {
-                ListItem(headlineContent = { Text(stringResource(R.string.settings_hid_probe)) }, modifier = Modifier.clickable(onClick = onOpenHidProbe))
-            }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) },
-                supportingContent = { Text(stringResource(R.string.settings_history)) },
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenHistory),
-            )
-            // Left out of builds without an address, such as the one for Google Play.
-            if (BuildConfig.DONATE_URL.isNotEmpty()) {
+            SettingsCard {
+                SkipRow(stringResource(R.string.settings_skip_backward), settings.skipBackwardSeconds, viewModel::setSkipBackward)
+                CardDivider()
+                SkipRow(stringResource(R.string.settings_skip_forward), settings.skipForwardSeconds, viewModel::setSkipForward)
+                CardDivider()
+                SwitchRow(
+                    title = stringResource(R.string.settings_volume_hardware),
+                    subtitle = stringResource(R.string.settings_volume_hardware_hint),
+                    checked = settings.useHardwareVolumeButtons,
+                    onChange = viewModel::setHardwareVolume,
+                )
+                CardDivider()
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_donate)) },
-                    supportingContent = { Text(stringResource(R.string.settings_donate_hint)) },
-                    modifier = Modifier.clickable {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, BuildConfig.DONATE_URL.toUri())) }
-                            .onFailure { Toast.makeText(context, BuildConfig.DONATE_URL, Toast.LENGTH_LONG).show() }
+                    colors = cardRowColors(),
+                    headlineContent = { Text(stringResource(R.string.settings_app_buttons)) },
+                    supportingContent = {
+                        ChoiceChips(AppButtons.entries, settings.appButtons, viewModel::setAppButtons) { which ->
+                            stringResource(
+                                when (which) {
+                                    AppButtons.SUGGESTED -> R.string.app_buttons_suggested
+                                    AppButtons.STARRED -> R.string.app_buttons_starred
+                                    AppButtons.OFF -> R.string.app_buttons_off
+                                },
+                            )
+                        }
+                    },
+                )
+                CardDivider()
+                HapticRow(settings.hapticStrength) { viewModel.setHaptics(it) }
+            }
+
+            SectionTitle(stringResource(R.string.now_playing))
+            SettingsCard {
+                NowPlayingSection(viewModel)
+                CardDivider()
+                SwitchRow(
+                    title = stringResource(R.string.covers_setting),
+                    subtitle = stringResource(R.string.covers_setting_hint),
+                    checked = settings.coverDownloads == true,
+                    onChange = viewModel::setCoverDownloads,
+                )
+                CardDivider()
+                SwitchRow(
+                    title = stringResource(R.string.settings_media_controls),
+                    subtitle = stringResource(R.string.settings_media_controls_hint),
+                    checked = settings.mediaNotificationEnabled,
+                    onChange = { enabled ->
+                        val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (enabled && !granted) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setMediaNotification(enabled)
                     },
                 )
             }
+
+            SectionTitle(stringResource(R.string.settings_links))
+            SettingsCard {
+                ListItem(
+                    colors = cardRowColors(),
+                    headlineContent = { Text(stringResource(R.string.settings_links_how)) },
+                    supportingContent = { Text(stringResource(R.string.settings_links_how_hint)) },
+                )
+                CardDivider()
+                SwitchRow(
+                    title = stringResource(R.string.settings_answer_prompt),
+                    subtitle = stringResource(R.string.settings_answer_prompt_hint),
+                    checked = settings.answerPrompt,
+                    onChange = { viewModel.setAnswerPrompt(it) },
+                )
+            }
+
+            SectionTitle(stringResource(R.string.settings_quick))
+            SettingsCard {
+                QuickAccessSection(settings.readyMinutes, viewModel::setReadyMinutes)
+            }
+
+            SectionTitle(stringResource(R.string.settings_information))
+            SettingsCard {
+                ListItem(colors = cardRowColors(), headlineContent = { Text(stringResource(R.string.settings_privacy)) }, modifier = Modifier.clickable(onClick = onOpenPrivacy))
+                CardDivider()
+                ListItem(colors = cardRowColors(), headlineContent = { Text(stringResource(R.string.settings_about)) }, modifier = Modifier.clickable(onClick = onOpenAbout))
+                CardDivider()
+                ListItem(colors = cardRowColors(), headlineContent = { Text(stringResource(R.string.settings_logs)) }, modifier = Modifier.clickable(onClick = onOpenLogs))
+                if (BuildConfig.DEBUG) {
+                    CardDivider()
+                    ListItem(colors = cardRowColors(), headlineContent = { Text(stringResource(R.string.settings_hid_probe)) }, modifier = Modifier.clickable(onClick = onOpenHidProbe))
+                    CardDivider()
+                    ListItem(
+                        colors = cardRowColors(),
+                        headlineContent = { Text(stringResource(R.string.board_label)) },
+                        // Only the test version has this page, so it is named rather than referred to.
+                        modifier = Modifier.clickable { context.startActivity(Intent().setClassName(context, "com.jrs8205.appletvremote.board.BoardActivity")) },
+                    )
+                }
+                CardDivider()
+                ListItem(
+                    colors = cardRowColors(),
+                    headlineContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) },
+                    supportingContent = { Text(stringResource(R.string.settings_history)) },
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenHistory),
+                )
+                // Left out of builds without an address, such as the one for Google Play.
+                if (BuildConfig.DONATE_URL.isNotEmpty()) {
+                    CardDivider()
+                    ListItem(
+                        colors = cardRowColors(),
+                        headlineContent = { Text(stringResource(R.string.settings_donate)) },
+                        supportingContent = { Text(stringResource(R.string.settings_donate_hint)) },
+                        modifier = Modifier.clickable {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, BuildConfig.DONATE_URL.toUri())) }
+                                .onFailure { Toast.makeText(context, BuildConfig.DONATE_URL, Toast.LENGTH_LONG).show() }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -237,12 +294,36 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun CardDivider() = HorizontalDivider(
+    modifier = Modifier.padding(horizontal = 16.dp),
+    color = MaterialTheme.colorScheme.outlineVariant,
+)
+
+@Composable
+private fun cardRowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+@Composable
 private fun NowPlayingSection(viewModel: SettingsViewModel) {
     val state by viewModel.nowPlaying.collectAsStateWithLifecycle()
-    SectionTitle(stringResource(R.string.now_playing))
     var confirmOff by remember { mutableStateOf(false) }
     val needsSetup = state.link == NowPlayingLink.NOT_SET_UP || state.link == NowPlayingLink.REJECTED
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(if (needsSetup) R.string.now_playing_setup else R.string.now_playing_turn_off)) },
         supportingContent = {
             Text(
@@ -278,19 +359,30 @@ private fun NowPlayingSection(viewModel: SettingsViewModel) {
 private fun QuickAccessSection(readyMinutes: Int, onReadyMinutes: (Int) -> Unit) {
     val context = LocalContext.current
     val tileLabel = stringResource(R.string.tile_play_pause)
-    SectionTitle(stringResource(R.string.settings_quick))
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(R.string.settings_add_widget)) },
         supportingContent = { Text(stringResource(R.string.settings_add_widget_hint)) },
         modifier = Modifier.clickable { if (!RemoteWidget.requestPin(context)) Toast.makeText(context, R.string.settings_add_widget_manual, Toast.LENGTH_LONG).show() },
     )
+    CardDivider()
+    ListItem(
+        colors = cardRowColors(),
+        headlineContent = { Text(stringResource(R.string.settings_add_playing_widget)) },
+        supportingContent = { Text(stringResource(R.string.settings_add_playing_widget_hint)) },
+        modifier = Modifier.clickable { if (!RemoteWidget.requestPin(context, PlayingWidget::class.java)) Toast.makeText(context, R.string.settings_add_widget_manual, Toast.LENGTH_LONG).show() },
+    )
+    CardDivider()
     // The same page the home screen opens from the widget itself.
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(R.string.widget_customize)) },
         supportingContent = { Text(stringResource(R.string.widget_customize_hint)) },
         modifier = Modifier.clickable { context.startActivity(Intent(context, WidgetSettingsActivity::class.java)) },
     )
+    CardDivider()
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(R.string.settings_add_tile)) },
         supportingContent = { Text(stringResource(R.string.settings_add_tile_hint)) },
         modifier = Modifier.clickable {
@@ -302,7 +394,9 @@ private fun QuickAccessSection(readyMinutes: Int, onReadyMinutes: (Int) -> Unit)
             ) { }
         },
     )
+    CardDivider()
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(R.string.settings_ready)) },
         supportingContent = {
             Column {
@@ -317,15 +411,17 @@ private fun QuickAccessSection(readyMinutes: Int, onReadyMinutes: (Int) -> Unit)
 private fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp).semantics { heading() },
     )
 }
 
 @Composable
 private fun ModeOption(mode: NavigationMode, selected: NavigationMode, title: Int, hint: Int, onSelect: (NavigationMode) -> Unit) {
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(title)) },
         supportingContent = { Text(stringResource(hint)) },
         leadingContent = { RadioButton(selected = mode == selected, onClick = null) },
@@ -339,6 +435,7 @@ private fun HapticRow(selected: HapticStrength, onSelect: (HapticStrength) -> Un
     val context = LocalContext.current
     val phone = LocalHapticFeedback.current
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(stringResource(R.string.settings_haptics)) },
         supportingContent = {
             ChoiceChips(
@@ -366,6 +463,7 @@ private fun HapticRow(selected: HapticStrength, onSelect: (HapticStrength) -> Un
 @Composable
 private fun SkipRow(title: String, selected: Int, onSelect: (Int) -> Unit) {
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(title) },
         supportingContent = {
             ChoiceChips(listOf(5, 10, 15, 30), selected, onSelect) { seconds -> stringResource(R.string.settings_seconds, seconds) }
@@ -376,6 +474,7 @@ private fun SkipRow(title: String, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
+        colors = cardRowColors(),
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },

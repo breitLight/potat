@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 import java.util.UUID
 
 val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -40,6 +41,10 @@ data class Settings(
     val widgetOpacity: Int = 100,
     /** Whether the widget shows the title and cover while something plays. */
     val widgetShowsPlaying: Boolean = true,
+    /** Whether the now playing widget takes on a hint of the cover's colour. */
+    val widgetArtTint: Boolean = false,
+    /** What the widgets offer to open, by identifier and in this order; null follows [appButtons]. */
+    val widgetApps: List<String>? = null,
     val nowPlayingOfferDismissed: Boolean = false,
     /** Whether covers may be fetched from the web address an app on the TV names; null until the user has been asked. */
     val coverDownloads: Boolean? = null,
@@ -67,6 +72,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             widgetColorWay = prefs[WIDGET_COLOR_WAY]?.let(ColorWay::fromName),
             widgetOpacity = (prefs[WIDGET_OPACITY] ?: 100).coerceIn(0, 100),
             widgetShowsPlaying = prefs[WIDGET_SHOWS_PLAYING] ?: true,
+            widgetArtTint = prefs[WIDGET_ART_TINT] ?: false,
+            widgetApps = prefs[WIDGET_APPS]?.let { text -> runCatching { JSONArray(text).let { array -> List(array.length(), array::getString) } }.getOrNull() },
             nowPlayingOfferDismissed = prefs[NOW_PLAYING_OFFER_DISMISSED] ?: false,
             coverDownloads = prefs[COVER_DOWNLOADS],
             appButtons = AppButtons.entries.firstOrNull { it.name == prefs[APP_BUTTONS] } ?: AppButtons.SUGGESTED,
@@ -86,7 +93,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setColorWay(colorWay: ColorWay) = dataStore.edit { it[COLOR_WAY] = colorWay.name }
     suspend fun setWidgetColorWay(colorWay: ColorWay?) = dataStore.edit { if (colorWay == null) it.remove(WIDGET_COLOR_WAY) else it[WIDGET_COLOR_WAY] = colorWay.name }
     suspend fun setWidgetOpacity(percent: Int) = dataStore.edit { it[WIDGET_OPACITY] = percent }
+    suspend fun setWidgetArtTint(enabled: Boolean) = dataStore.edit { it[WIDGET_ART_TINT] = enabled }
     suspend fun setWidgetShowsPlaying(enabled: Boolean) = dataStore.edit { it[WIDGET_SHOWS_PLAYING] = enabled }
+    suspend fun setWidgetApps(ids: List<String>?) = dataStore.edit { if (ids == null) it.remove(WIDGET_APPS) else it[WIDGET_APPS] = JSONArray(ids).toString() }
     suspend fun setNowPlayingOfferDismissed() = dataStore.edit { it[NOW_PLAYING_OFFER_DISMISSED] = true }
     suspend fun setCoverDownloads(allowed: Boolean) = dataStore.edit { it[COVER_DOWNLOADS] = allowed }
 
@@ -109,7 +118,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val COLOR_WAY = stringPreferencesKey("color_way")
         val WIDGET_COLOR_WAY = stringPreferencesKey("widget_color_way")
         val WIDGET_OPACITY = intPreferencesKey("widget_opacity")
+        val WIDGET_ART_TINT = booleanPreferencesKey("widget_art_tint")
         val WIDGET_SHOWS_PLAYING = booleanPreferencesKey("widget_shows_playing")
+        val WIDGET_APPS = stringPreferencesKey("widget_apps")
         val NOW_PLAYING_OFFER_DISMISSED = booleanPreferencesKey("now_playing_offer_dismissed")
         val COVER_DOWNLOADS = booleanPreferencesKey("cover_downloads")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notifications_asked")

@@ -52,7 +52,8 @@ class NowPlayingSession(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val feedbackMs: Long = 2_000,
     private val replyMs: Long = 5_000,
-    private val artworkRetryMs: Long = 1_500,
+    /** The pauses between the requests for a picture: short at first, as most covers follow within seconds, and half a minute in all. */
+    private val artworkRetriesMs: List<Long> = ARTWORK_RETRIES_MS,
 ) {
     private val _playing = MutableStateFlow<NowPlaying?>(null)
     private val _artwork = MutableStateFlow<Artwork?>(null)
@@ -113,7 +114,9 @@ class NowPlayingSession(
             ask(Mrp::keyboardSession)
             log.log { "now playing: connected to $host" }
             onConnected()
-            _playing.map { it?.artworkId }.distinctUntilChanged().collectLatest(::loadArtwork)
+            launch { _playing.map { it?.artworkNote ?: "nothing plays" }.distinctUntilChanged().collect { log.log { "cover: $it" } } }
+            // Asked for even when the app does not say it has one, and once more when it then does.
+            _playing.map { it?.artworkId to (it?.artworkAnnounced == true) }.distinctUntilChanged().collectLatest { (id, _) -> loadArtwork(id) }
         }
     }
 
@@ -244,10 +247,19 @@ class NowPlayingSession(
             return
         }
         // Right after a change the TV often has no picture yet.
-        repeat(ARTWORK_TRIES) { attempt ->
-            if (attempt > 0) delay(artworkRetryMs)
+        for (attempt in 0..artworkRetriesMs.size) {
+            if (attempt > 0) delay(artworkRetriesMs[attempt - 1])
             val reply = ask { Mrp.artworkRequest(it, tracker.location, ARTWORK_HEIGHT) }
-            val image = reply?.message(9)?.message(3)?.messages(2)?.firstNotNullOfOrNull { item -> item.bytes(3)?.takeIf { it.isNotEmpty() } }
+            val items = reply?.message(9)?.message(3)?.messages(2)
+            val image = items?.firstNotNullOfOrNull { item -> item.bytes(3)?.takeIf { it.isNotEmpty() } }
+            log.log {
+                val answer = when {
+                    image != null -> "${image.size} bytes"
+                    reply == null -> "no answer"
+                    else -> "no picture in ${items?.size ?: 0} items"
+                }
+                "cover: ${coverTag(id)} from the TV, try ${attempt + 1}: $answer"
+            }
             if (image != null) {
                 _artwork.value = Artwork(id, image)
                 return
@@ -257,11 +269,12 @@ class NowPlayingSession(
         if (_artwork.value?.id != id) _artwork.value = null
     }
 
-    private companion object {
-        const val HEADER = 32
-        const val MAX_FRAME = 32 * 1024 * 1024
-        const val CONNECT_MS = 5_000
-        const val ARTWORK_TRIES = 3
-        const val ARTWORK_HEIGHT = 600
+    companion object {
+        val ARTWORK_RETRIES_MS = listOf(1_500L, 1_500L, 3_000L, 5_000L, 8_000L, 12_000L)
+
+        private const val HEADER = 32
+        private const val MAX_FRAME = 32 * 1024 * 1024
+        private const val CONNECT_MS = 5_000
+        private const val ARTWORK_HEIGHT = 600
     }
 }

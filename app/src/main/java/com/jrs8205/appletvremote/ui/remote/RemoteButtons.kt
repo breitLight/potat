@@ -1,7 +1,9 @@
 package com.jrs8205.appletvremote.ui.remote
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,10 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,8 +90,25 @@ fun RemoteButton(
         modifier = modifier
             .size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(
+                elevation = if (pressed) 1.dp else if (palette.metal) 5.dp else 2.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.25f),
+                spotColor = Color.Black.copy(alpha = 0.34f),
+            )
             .background(palette.face(color), CircleShape)
             .border(1.dp, palette.edge, CircleShape)
+            .then(
+                if (palette.metal) {
+                    Modifier.border(
+                        1.dp,
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)),
+                        CircleShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .semantics {
                 this.contentDescription = contentDescription
                 role = Role.Button
@@ -177,9 +198,26 @@ fun VolumeBar(
     Row(
         modifier = modifier
             .height(64.dp)
+            .shadow(
+                elevation = if (palette.metal) 5.dp else 2.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.25f),
+                spotColor = Color.Black.copy(alpha = 0.34f),
+            )
             .clip(CircleShape)
             .background(palette.face())
-            .border(1.dp, palette.edge, CircleShape),
+            .border(1.dp, palette.edge, CircleShape)
+            .then(
+                if (palette.metal) {
+                    Modifier.border(
+                        1.dp,
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent)),
+                        CircleShape,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         RockerHalf(description = downDescription, haptics = haptics, onStep = { tick(); down() }, modifier = Modifier.weight(1.4f).fillMaxHeight()) {
             ButtonIcon(Icons.Rounded.Remove, size = 26.dp)
@@ -205,7 +243,16 @@ fun VolumeBar(
 }
 
 @Composable
-private fun Divider() = Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(LocalRemotePalette.current.onButtonMuted.copy(alpha = 0.4f)))
+private fun Divider() {
+    val palette = LocalRemotePalette.current
+    Box(
+        Modifier
+            .width(1.dp)
+            .fillMaxHeight()
+            .padding(vertical = 15.dp)
+            .background(palette.onButton.copy(alpha = if (palette.metal) 0.22f else 0.16f)),
+    )
+}
 
 @Composable
 private fun RockerHalf(
@@ -215,9 +262,22 @@ private fun RockerHalf(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    val palette = LocalRemotePalette.current
     val step by rememberUpdatedState(onStep)
+    var pressed by remember { mutableStateOf(false) }
+    val pressFill by animateColorAsState(
+        targetValue = palette.onButton.copy(alpha = if (pressed) 0.14f else 0f),
+        animationSpec = tween(if (pressed) 60 else 180),
+        label = "rockerFill",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
+        label = "rockerScale",
+    )
     Box(
         modifier = modifier
+            .background(pressFill)
             .semantics {
                 contentDescription = description
                 role = Role.Button
@@ -226,6 +286,7 @@ private fun RockerHalf(
             .pointerInput(haptics) {
                 detectTapGestures(
                     onPress = {
+                        pressed = true
                         coroutineScope {
                             val repeater = launch {
                                 step()
@@ -235,15 +296,21 @@ private fun RockerHalf(
                                     delay(REPEAT_INTERVAL_MS)
                                 }
                             }
-                            tryAwaitRelease()
-                            repeater.cancel()
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                pressed = false
+                                repeater.cancel()
+                            }
                         }
                     },
                 )
             },
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+            content()
+        }
     }
 }
 

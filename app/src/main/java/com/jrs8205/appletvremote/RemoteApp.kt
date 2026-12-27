@@ -1,66 +1,71 @@
 package com.jrs8205.appletvremote
 
 import android.app.Application
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.Flow
-import com.jrs8205.appletvremote.quick.WidgetContent
-import com.jrs8205.appletvremote.protocol.airplay.AIRPLAY_PORT
-import com.jrs8205.appletvremote.nowplaying.NowPlayingManager
-import com.jrs8205.appletvremote.nowplaying.Images
-import com.jrs8205.appletvremote.data.AirPlayRepository
-import android.graphics.Bitmap
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.os.Build
-import android.content.Intent
 import android.widget.Toast
-import com.jrs8205.appletvremote.protocol.companion.ConnectionState
-import com.jrs8205.appletvremote.protocol.companion.PlayState
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.DefaultMediaNotificationProvider
-import com.jrs8205.appletvremote.service.media.RemoteMediaService
-import com.jrs8205.appletvremote.service.wake.WakeService
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import androidx.annotation.OptIn
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.jrs8205.appletvremote.control.LinkResult
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
 import com.jrs8205.appletvremote.control.AppSearch
+import com.jrs8205.appletvremote.control.LinkResult
 import com.jrs8205.appletvremote.control.TvApp
 import com.jrs8205.appletvremote.control.TvLink
+import com.jrs8205.appletvremote.data.AirPlayRepository
+import com.jrs8205.appletvremote.data.AppButtons
 import com.jrs8205.appletvremote.data.AppIcon
 import com.jrs8205.appletvremote.data.AppsRepository
 import com.jrs8205.appletvremote.data.DeviceRepository
 import com.jrs8205.appletvremote.data.IdentityRepository
 import com.jrs8205.appletvremote.data.KeystoreSecretCipher
+import com.jrs8205.appletvremote.data.Settings
 import com.jrs8205.appletvremote.data.SettingsRepository
 import com.jrs8205.appletvremote.data.appDataStore
 import com.jrs8205.appletvremote.discovery.AndroidSocketConnector
 import com.jrs8205.appletvremote.discovery.DeviceDiscovery
 import com.jrs8205.appletvremote.discovery.NsdDiscovery
-import com.jrs8205.appletvremote.remote.ConnectionLog
-import com.jrs8205.appletvremote.remote.FileLogSink
+import com.jrs8205.appletvremote.nowplaying.Images
+import com.jrs8205.appletvremote.nowplaying.NowPlayingManager
+import com.jrs8205.appletvremote.protocol.airplay.AIRPLAY_PORT
+import com.jrs8205.appletvremote.protocol.airplay.coverTag
+import com.jrs8205.appletvremote.protocol.companion.ConnectionState
+import com.jrs8205.appletvremote.protocol.companion.PlayState
+import com.jrs8205.appletvremote.quick.AppPage
+import com.jrs8205.appletvremote.quick.PlayingWidget
 import com.jrs8205.appletvremote.quick.RemoteWidget
 import com.jrs8205.appletvremote.quick.Shortcuts
+import com.jrs8205.appletvremote.quick.WidgetContent
+import com.jrs8205.appletvremote.remote.ConnectionLog
+import com.jrs8205.appletvremote.remote.FileLogSink
 import com.jrs8205.appletvremote.remote.Readiness
 import com.jrs8205.appletvremote.remote.RemoteController
+import com.jrs8205.appletvremote.service.media.RemoteMediaService
+import com.jrs8205.appletvremote.service.wake.WakeService
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AppContainer(private val context: Context) {
 
@@ -68,10 +73,14 @@ class AppContainer(private val context: Context) {
     fun setIcon(icon: AppIcon) {
         AppIcon.choose(context, icon)
         appScope.launch {
-            runCatching { Shortcuts.publish(context, appsRepository.library.first()) }
+            runCatching { publishShortcuts() }
                 .onFailure { connectionLog.log { "shortcut update failed: $it" } }
         }
     }
+
+    suspend fun publishShortcuts() =
+        Shortcuts.publish(context, appsRepository.library.first(), onlyStarred = settingsRepository.settings.first().appButtons == AppButtons.STARRED)
+
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settingsRepository = SettingsRepository(context.appDataStore)
     val deviceRepository = DeviceRepository(context.appDataStore, KeystoreSecretCipher())
@@ -109,7 +118,7 @@ class AppContainer(private val context: Context) {
 
     /** The decoded cover of what plays. */
     val cover: StateFlow<Bitmap?> = nowPlaying.state.map { it.artwork }.distinctUntilChanged { old, new -> old === new }
-        .map { artwork -> withContext(Dispatchers.Default) { artwork?.let { Images.decode(it.image) } } }
+        .map { artwork -> withContext(Dispatchers.Default) { artwork?.let { cover -> Images.decode(cover.image).also { if (it == null) connectionLog.log { "cover: ${coverTag(cover.id)} is not a picture this phone can read" } } } } }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
     val widgetContent: Flow<WidgetContent> = combine(
@@ -118,11 +127,27 @@ class AppContainer(private val context: Context) {
             old.device?.name == new.device?.name && old.connection == new.connection && old.wakingTv == new.wakingTv
         },
         appsRepository.library,
-        settingsRepository.settings.map { Triple(it.widgetColorWay ?: it.colorWay, it.widgetOpacity, it.widgetShowsPlaying) }.distinctUntilChanged(),
+        settingsRepository.settings.map {
+            // Only these make the widgets look different.
+            Settings(colorWay = it.widgetColorWay ?: it.colorWay, widgetOpacity = it.widgetOpacity, widgetShowsPlaying = it.widgetShowsPlaying, widgetArtTint = it.widgetArtTint, skipBackwardSeconds = it.skipBackwardSeconds, skipForwardSeconds = it.skipForwardSeconds, appButtons = it.appButtons, widgetApps = it.widgetApps)
+        }.distinctUntilChanged(),
         nowPlaying.state.map { it.playing }.distinctUntilChanged { old, new -> old?.appearance == new?.appearance },
-        cover.map { image -> image?.let { Images.thumbnail(it, WIDGET_ART_PX) } },
-    ) { state, library, (colorWay, opacity, showPlaying), playing, art ->
-        WidgetContent(state, library, colorWay, opacity, playing?.headline, playing?.detail ?: playing?.appName, art.takeIf { playing != null }, showPlaying)
+        cover.map { image -> image?.let { Images.thumbnail(it, WIDGET_ART_PX) to Images.poster(it, WIDGET_POSTER_PX) } },
+    ) { state, library, settings, playing, art ->
+        val shown = art?.first?.takeIf { playing != null }
+        WidgetContent(
+            state, library, settings.colorWay, settings.widgetOpacity, playing?.headline, playing?.detail ?: playing?.appName, shown, settings.widgetShowsPlaying,
+            settings.skipBackwardSeconds, settings.skipForwardSeconds, shown?.takeIf { settings.widgetArtTint }?.let(Images::tint), art?.second?.takeIf { playing != null },
+            AppPage.onWidgets(library, settings) { context.getString(it.title) },
+        )
+    }
+
+    /** Skips by as much as the settings say. */
+    fun skip(forward: Boolean) {
+        appScope.launch {
+            val settings = settingsRepository.settings.first()
+            remoteController.skip(if (forward) settings.skipForwardSeconds.toDouble() else -settings.skipBackwardSeconds.toDouble())
+        }
     }
 
     /** Fetches the TV's app list and stores it. An empty reply is not stored: it would wipe a good list. */
@@ -224,6 +249,7 @@ class AppContainer(private val context: Context) {
 
     private companion object {
         const val WIDGET_ART_PX = 240
+        const val WIDGET_POSTER_PX = 640
     }
 }
 
@@ -269,13 +295,16 @@ class RemoteApp : Application() {
         }
         container.appScope.launch {
             container.widgetContent.debounce(WIDGET_DEBOUNCE_MS).collect { content ->
-                runCatching { RemoteWidget.update(this@RemoteApp, content) }
+                runCatching {
+                    RemoteWidget.update(this@RemoteApp, content)
+                    PlayingWidget.update(this@RemoteApp, content)
+                }
                     .onFailure { container.connectionLog.log { "widget update failed: $it" } }
             }
         }
         container.appScope.launch {
-            container.appsRepository.library.map { it.quickPicks(2) }.distinctUntilChanged().collect {
-                runCatching { Shortcuts.publish(this@RemoteApp, container.appsRepository.library.first()) }
+            combine(container.appsRepository.library, container.settingsRepository.settings) { library, settings -> library.quickPicks(2, onlyStarred = settings.appButtons == AppButtons.STARRED) }.distinctUntilChanged().collect {
+                runCatching { container.publishShortcuts() }
                     .onFailure { container.connectionLog.log { "shortcut update failed: $it" } }
             }
         }

@@ -20,7 +20,11 @@ data class NowPlaying(
     val rate: Double,
     val canSeek: Boolean,
     val artworkId: String?,
+    /** Whether the app says that there is a cover. Not all that have one do. */
+    val artworkAnnounced: Boolean,
     val artworkUrl: String?,
+    /** What the app says about its cover, for the log: no title and no full address. */
+    val artworkNote: String,
 ) {
     /** The line to show first: the programme if there is one, as its episode titles rarely say much alone. */
     val headline: String? get() = series ?: title ?: album

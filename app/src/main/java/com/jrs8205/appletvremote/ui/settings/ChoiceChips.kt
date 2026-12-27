@@ -21,6 +21,8 @@ fun <T> ChoiceChips(options: List<T>, selected: T, onSelect: (T) -> Unit, modifi
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option)) },
+                // Stronger than the lines around it, so that it looks like something to tap.
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = option == selected, borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f)),
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,

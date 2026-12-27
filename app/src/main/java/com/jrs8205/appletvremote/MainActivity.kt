@@ -156,6 +156,10 @@ class MainActivity : ComponentActivity() {
     private fun openRequestedScreen(intent: Intent) {
         when (intent.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_REMOTE -> rootViewModel.clearOverlays()
+            SCREEN_PLAYING -> {
+                rootViewModel.clearOverlays()
+                remoteViewModel.openPlaying()
+            }
             SCREEN_APPS -> rootViewModel.openApps()
             SCREEN_SETTINGS -> rootViewModel.openSettings()
             SCREEN_PRIVACY -> rootViewModel.openPrivacy()
@@ -204,6 +208,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SCREEN = "com.jrs8205.appletvremote.extra.SCREEN"
         private const val SCREEN_REMOTE = "remote"
+        const val SCREEN_PLAYING = "playing"
         const val SCREEN_APPS = "apps"
         const val SCREEN_SETTINGS = "settings"
         const val SCREEN_PRIVACY = "privacy"

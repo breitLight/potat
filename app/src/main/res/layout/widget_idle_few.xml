@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The now playing widget, higher, with so few apps that the buttons take their share of the height. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="4dp">
+    <LinearLayout
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp">
+        <TextView
+            android:id="@+id/widget_name"
+            style="@style/WidgetName.Playing"
+            android:text="@string/app_name" />
+        <TextView
+            android:id="@+id/widget_status"
+            style="@style/WidgetStatus.Large"
+            android:text="@string/widget_ready" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_app_row"
+        style="@style/WidgetRow">
+        <TextView
+            android:id="@+id/widget_app_1"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_2"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_3"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_4"
+            style="@style/WidgetChip" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <FrameLayout
+            style="@style/WidgetSkip">
+            <ImageButton
+                android:id="@+id/widget_rewind"
+                style="@style/WidgetButton"
+                android:layout_width="match_parent"
+                android:contentDescription="@string/settings_skip_backward"
+                android:src="@drawable/ic_skip_back_large" />
+            <TextView
+                android:id="@+id/widget_rewind_seconds"
+                style="@style/WidgetSeconds"
+                android:text="@string/widget_seconds" />
+        </FrameLayout>
+        <ImageButton
+            android:id="@+id/widget_play"
+            style="@style/WidgetButton.Main"
+            android:layout_weight="1.2"
+            android:contentDescription="@string/cd_play_pause"
+            android:src="@drawable/ic_play_pause_large" />
+        <FrameLayout
+            style="@style/WidgetSkip">
+            <ImageButton
+                android:id="@+id/widget_forward"
+                style="@style/WidgetButton"
+                android:layout_width="match_parent"
+                android:contentDescription="@string/settings_skip_forward"
+                android:src="@drawable/ic_skip_forward_large" />
+            <TextView
+                android:id="@+id/widget_forward_seconds"
+                style="@style/WidgetSeconds"
+                android:text="@string/widget_seconds" />
+        </FrameLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_volume"
+        style="@style/WidgetVolume"
+        android:layout_width="match_parent"
+        android:layout_height="62dp"
+        android:layout_weight="0.4">
+        <ImageButton
+            android:id="@+id/widget_volume_down"
+            style="@style/WidgetBare"
+            android:contentDescription="@string/cd_volume_down"
+            android:src="@drawable/ic_volume_down_large" />
+        <ImageButton
+            android:id="@+id/widget_mute"
+            style="@style/WidgetBare"
+            android:contentDescription="@string/cd_mute"
+            android:src="@drawable/ic_mute_large" />
+        <ImageButton
+            android:id="@+id/widget_volume_up"
+            style="@style/WidgetBare"
+            android:contentDescription="@string/cd_volume_up"
+            android:src="@drawable/ic_volume_up_large" />
+    </LinearLayout>
+</LinearLayout>

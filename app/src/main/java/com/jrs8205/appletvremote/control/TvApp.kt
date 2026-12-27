@@ -19,9 +19,11 @@ data class AppLibrary(val apps: List<TvApp> = emptyList(), val favoriteIds: List
 
     /**
      * Up to [count] apps for places with little room. The user's favourites come first; free slots are
-     * filled with well-known streaming apps that are installed, so the widget is useful before anyone picks favourites.
+     * filled with well-known streaming apps that are installed, so the widget is useful before anyone picks favourites,
+     * unless [onlyStarred].
      */
-    fun quickPicks(count: Int): List<TvApp> {
+    fun quickPicks(count: Int, onlyStarred: Boolean = false): List<TvApp> {
+        if (onlyStarred) return favorites.take(count)
         val popular = POPULAR_IDS.mapNotNull { id -> apps.firstOrNull { it.id.equals(id, ignoreCase = true) } }
         return (favorites + popular).distinctBy { it.id }.take(count)
     }

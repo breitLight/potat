@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The now playing widget, higher, with apps where the cover would be. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="4dp">
+    <LinearLayout
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp">
+        <TextView
+            android:id="@+id/widget_name"
+            style="@style/WidgetName.Playing"
+            android:text="@string/app_name" />
+        <TextView
+            android:id="@+id/widget_status"
+            style="@style/WidgetStatus.Large"
+            android:text="@string/widget_ready" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_app_row"
+        style="@style/WidgetRow">
+        <TextView
+            android:id="@+id/widget_app_1"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_2"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_3"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_4"
+            style="@style/WidgetChip" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/widget_app_row_2"
+        style="@style/WidgetRow">
+        <TextView
+            android:id="@+id/widget_app_5"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_6"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_7"
+            style="@style/WidgetChip" />
+        <TextView
+            android:id="@+id/widget_app_8"
+            style="@style/WidgetChip" />
+    </LinearLayout>
+    <include
+        layout="@layout/widget_playing_controls" />
+</LinearLayout>

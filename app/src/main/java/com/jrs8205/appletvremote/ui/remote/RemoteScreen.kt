@@ -1,5 +1,6 @@
 package com.jrs8205.appletvremote.ui.remote
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,8 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
@@ -57,6 +56,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -69,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.control.TvApp
@@ -114,6 +127,13 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
     val cover by viewModel.cover.collectAsStateWithLifecycle()
     var showPlaying by rememberSaveable { mutableStateOf(false) }
     val playing = nowPlaying.playing
+    val playingWanted by viewModel.playingWanted.collectAsStateWithLifecycle()
+    LaunchedEffect(playingWanted, playing != null) {
+        if (!playingWanted) return@LaunchedEffect
+        // The connection may still be on its way.
+        if (playing != null) showPlaying = true else delay(PLAYING_WAIT_MS)
+        viewModel.playingWanted.value = false
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().remoteBody(palette).statusBarsPadding()) {
         // Worked out from the window alone and measured from the bottom, so that nothing above it moves the pad under a
@@ -145,8 +165,8 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val live = state.connection == ConnectionState.Ready
-                        Box(Modifier.size(7.dp).background(if (live) palette.accent else palette.muted, CircleShape))
-                        Spacer(Modifier.width(8.dp))
+                        StatusDot(StatusLight.of(state))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             when {
                                 state.wakingTv -> wakeLabel(state.wakeStartedAtMs)
@@ -190,11 +210,32 @@ fun RemoteScreen(viewModel: RemoteViewModel, onOpenSettings: () -> Unit, onOpenA
                     // All the room there is to spare goes between these two parts.
                     Column {
                         if (settings.appButtons != AppButtons.OFF) {
+                            val chipScroll = rememberScrollState()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .horizontalScroll(rememberScrollState())
+                                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                                    .drawWithContent {
+                                        drawContent()
+                                        val fadePx = 24.dp.toPx()
+                                        if (chipScroll.canScrollBackward) {
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fadePx),
+                                                size = Size(fadePx, size.height),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
+                                        if (chipScroll.canScrollForward) {
+                                            drawRect(
+                                                brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fadePx, endX = size.width),
+                                                topLeft = Offset(size.width - fadePx, 0f),
+                                                size = Size(fadePx, size.height),
+                                                blendMode = BlendMode.DstIn,
+                                            )
+                                        }
+                                    }
+                                    .horizontalScroll(chipScroll)
                                     .padding(horizontal = 20.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -325,6 +366,9 @@ private fun PlayButton(playState: PlayState?, size: Dp, haptics: Boolean, onTap:
     }
 }
 
+/** How long a tap on the widget's cover waits for the TV to say what plays. */
+private const val PLAYING_WAIT_MS = 8_000L
+
 /** Everything on the screen but the pad, with a title playing and all the gaps at their smallest. */
 private val AROUND_PAD = 516.dp
 
@@ -353,12 +397,56 @@ private fun SkipButton(
                 onLongPressEnd = onHoldEnd,
                 haptics = haptics,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ButtonIcon(if (forward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind, size = 20.dp)
-                    Text("$seconds", color = LocalRemotePalette.current.onButtonMuted, style = MaterialTheme.typography.labelSmall)
-                }
+                SkipGlyph(seconds = seconds, forward = forward)
             }
         }
+    }
+}
+
+/** Circular skip-arrow icon with the number of seconds centered inside. */
+@Composable
+private fun SkipGlyph(seconds: Int, forward: Boolean) {
+    val color = LocalRemotePalette.current.onButton
+    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 2.dp.toPx()
+            val inset = stroke * 1.5f
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            if (forward) {
+                drawArc(color, startAngle = -90f, sweepAngle = 275f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                val tipX = size.width / 2f + 1.5.dp.toPx()
+                val tipY = inset
+                val head = 3.6.dp.toPx()
+                val arrow = Path().apply {
+                    moveTo(tipX - head, tipY - head * 0.85f)
+                    lineTo(tipX, tipY)
+                    lineTo(tipX - head, tipY + head * 0.85f)
+                }
+                drawPath(arrow, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            } else {
+                drawArc(color, startAngle = -90f, sweepAngle = -275f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                val tipX = size.width / 2f - 1.5.dp.toPx()
+                val tipY = inset
+                val head = 3.6.dp.toPx()
+                val arrow = Path().apply {
+                    moveTo(tipX + head, tipY - head * 0.85f)
+                    lineTo(tipX, tipY)
+                    lineTo(tipX + head, tipY + head * 0.85f)
+                }
+                drawPath(arrow, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        Text(
+            "$seconds",
+            color = color,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            modifier = Modifier.padding(top = 1.dp),
+        )
     }
 }
 
@@ -371,6 +459,12 @@ private fun AppChip(app: TvApp, onClick: () -> Unit) {
         color = palette.onButton,
         maxLines = 1,
         modifier = Modifier
+            .shadow(
+                elevation = if (palette.metal) 3.dp else 1.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.22f),
+                spotColor = Color.Black.copy(alpha = 0.28f),
+            )
             .clip(CircleShape)
             .background(palette.face())
             .border(1.dp, palette.edge, CircleShape)

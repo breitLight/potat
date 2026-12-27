@@ -12,6 +12,7 @@ import com.jrs8205.appletvremote.protocol.companion.HidButton
 import com.jrs8205.appletvremote.protocol.companion.MediaCommand
 import com.jrs8205.appletvremote.protocol.companion.TouchPhase
 import com.jrs8205.appletvremote.remote.RemoteState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,9 @@ class RemoteViewModel(private val container: AppContainer) : ViewModel() {
     fun buttonUp(button: HidButton) = container.remoteController.buttonUp(button)
     fun togglePower() = container.remoteController.togglePower()
     fun media(command: MediaCommand) = container.remoteController.media(command)
+    /** Set while the now playing view is asked for from outside, until it opens or nothing turns out to play. */
+    val playingWanted = MutableStateFlow(false)
+    fun openPlaying() { playingWanted.value = true }
     fun skipForward() = container.remoteController.skip(settings.value.skipForwardSeconds.toDouble())
     fun skipBackward() = container.remoteController.skip(-settings.value.skipBackwardSeconds.toDouble())
     fun touch(phase: TouchPhase, x: Int, y: Int) = container.remoteController.touch(phase, x, y)

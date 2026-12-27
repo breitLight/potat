@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -100,6 +101,12 @@ fun ClickPad(
     Box(
         modifier = modifier
             .size(size)
+            .shadow(
+                elevation = if (palette.metal) 10.dp else 4.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.36f),
+            )
             .clip(CircleShape)
             .background(if (palette.metal) palette.face(palette.pad) else Brush.verticalGradient(listOf(lerp(palette.pad, Color.White, if (palette.dark) 0.05f else 0f), lerp(palette.pad, palette.bottom, if (palette.dark) 0.35f else 0.45f))))
             .border(1.dp, palette.edge, CircleShape)
@@ -240,6 +247,14 @@ private fun PadDecoration(mode: NavigationMode, touched: Boolean, glowAt: Offset
         val radius = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
         if (palette.metal) {
+            // Subtle machined top rim highlight around the outer ring.
+            val rimStroke = 1.25.dp.toPx()
+            drawCircle(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), startY = 0f, endY = size.height * 0.45f),
+                radius = radius - rimStroke / 2f,
+                center = center,
+                style = Stroke(width = rimStroke),
+            )
             // The touch surface sits inside the ring, dished the other way.
             val inner = radius * 0.66f
             drawCircle(

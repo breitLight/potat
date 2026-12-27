@@ -43,6 +43,9 @@ data class RemotePalette(
     /** The hairline that separates raised surfaces from the background. */
     val edge: Color get() = if (metal) Color.Black.copy(alpha = 0.45f) else if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
 
+    /** Between the rows of a list, and around it: as faint on every look. */
+    fun line(card: Color): Color = text.copy(alpha = 0.13f).compositeOver(card)
+
     /** A button's face in [color]: flat, or on a metal remote lit softly from above. */
     fun face(color: Color = button): Brush =
         if (metal) Brush.verticalGradient(0f to lerp(color, Color.White, 0.17f), 0.42f to lerp(color, Color.White, 0.04f), 1f to lerp(color, Color.Black, 0.25f)) else SolidColor(color)
@@ -70,20 +73,22 @@ private fun ColorScheme.toRemotePalette(dark: Boolean) =
 private fun RemotePalette.toColorScheme(): ColorScheme {
     val tint = accent.copy(alpha = 0.18f).compositeOver(bottom)
     return if (dark) {
+        val cardSurface = if (top == bottom) pad else top
         darkColorScheme(
             primary = accent, onPrimary = onAccent, primaryContainer = tint, onPrimaryContainer = text,
             secondary = accent, onSecondary = onAccent, secondaryContainer = tint, onSecondaryContainer = text,
             background = bottom, onBackground = text, surface = bottom, onSurface = text, onSurfaceVariant = muted, surfaceVariant = button,
-            surfaceContainerLowest = bottom, surfaceContainerLow = top, surfaceContainer = top, surfaceContainerHigh = pad, surfaceContainerHighest = button,
-            outline = muted, outlineVariant = edge.compositeOver(bottom),
+            surfaceContainerLowest = bottom, surfaceContainerLow = cardSurface, surfaceContainer = cardSurface, surfaceContainerHigh = pad, surfaceContainerHighest = button,
+            outline = muted, outlineVariant = line(cardSurface),
         )
     } else {
+        val cardSurface = lerp(top, Color.White, 0.55f)
         lightColorScheme(
             primary = accent, onPrimary = onAccent, primaryContainer = tint, onPrimaryContainer = text,
             secondary = accent, onSecondary = onAccent, secondaryContainer = tint, onSecondaryContainer = text,
             background = top, onBackground = text, surface = top, onSurface = text, onSurfaceVariant = muted, surfaceVariant = bottom,
-            surfaceContainerLowest = if (onButton == text) pad else top, surfaceContainerLow = top, surfaceContainer = top, surfaceContainerHigh = bottom, surfaceContainerHighest = bottom,
-            outline = muted, outlineVariant = edge.compositeOver(top),
+            surfaceContainerLowest = if (onButton == text) pad else cardSurface, surfaceContainerLow = cardSurface, surfaceContainer = lerp(top, Color.White, 0.35f), surfaceContainerHigh = bottom, surfaceContainerHighest = bottom,
+            outline = muted, outlineVariant = line(cardSurface),
         )
     }
 }

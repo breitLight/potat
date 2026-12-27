@@ -5,8 +5,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,18 +23,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,19 +46,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.discovery.DiscoveredDevice
+import com.jrs8205.appletvremote.ui.PinCodeField
 import com.jrs8205.appletvremote.ui.onboarding.LOCAL_NETWORK_PERMISSION
 import com.jrs8205.appletvremote.ui.onboarding.needsLocalNetworkPermission
 
@@ -92,7 +97,7 @@ fun PairingScreen(viewModel: PairingViewModel, onPaired: () -> Unit, onBack: (()
     ) {
         // The later steps have a Cancel button of their own.
         if (onBack != null && state is PairingUiState.Scanning) {
-            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
             Spacer(Modifier.height(8.dp))
         }
         when (val current = state) {
@@ -124,7 +129,7 @@ fun PairingScreen(viewModel: PairingViewModel, onPaired: () -> Unit, onBack: (()
 
 @Composable
 private fun DeviceList(state: PairingUiState.Scanning, onSelect: (DiscoveredDevice) -> Unit) {
-    Text(stringResource(R.string.pairing_choose_tv), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.pairing_choose_tv), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(16.dp))
     if (state.discoveryFailed) {
         Text(stringResource(R.string.pairing_discovery_failed), color = MaterialTheme.colorScheme.error)
@@ -139,13 +144,29 @@ private fun DeviceList(state: PairingUiState.Scanning, onSelect: (DiscoveredDevi
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.pairing_searching_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    LazyColumn {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(state.devices, key = { it.serviceName }) { device ->
+            val shape = RoundedCornerShape(18.dp)
             ListItem(
-                headlineContent = { Text(device.serviceName) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                headlineContent = { Text(device.serviceName, fontWeight = FontWeight.Medium) },
                 supportingContent = { Text(modelName(device.model)) },
-                leadingContent = { Icon(Icons.Default.Tv, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(device) },
+                leadingContent = {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .clickable { onSelect(device) },
                 trailingContent = { TextButton(onClick = { onSelect(device) }) { Text(stringResource(R.string.pairing_pair)) } },
             )
         }
@@ -161,7 +182,7 @@ private fun modelName(model: String): String = when (model) {
 
 @Composable
 private fun PermissionMissing(onGrant: () -> Unit, onOpenSettings: () -> Unit) {
-    Text(stringResource(R.string.permission_local_network_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.permission_local_network_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.permission_local_network_body))
     Spacer(Modifier.height(24.dp))
@@ -174,9 +195,9 @@ private fun Progress(title: String, message: String, onCancel: (() -> Unit)?) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         CircularProgressIndicator()
         Spacer(Modifier.height(24.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
-        Text(message, textAlign = TextAlign.Center)
+        Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (onCancel != null) {
             Spacer(Modifier.height(24.dp))
             TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
@@ -193,22 +214,29 @@ private fun PinEntry(state: PairingUiState.EnterPin, onSubmit: (String) -> Unit,
 
     // Scrolls when the keyboard leaves too little room.
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(stringResource(R.string.pairing_enter_pin), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.pairing_enter_pin), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.pairing_enter_pin_message, state.device.serviceName), textAlign = TextAlign.Center)
+        Text(stringResource(R.string.pairing_enter_pin_message, state.device.serviceName), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
+        PinCodeField(
             value = pin,
-            onValueChange = { value -> pin = value.filter(Char::isDigit).take(4) },
-            label = { Text(stringResource(R.string.pairing_pin)) },
-            singleLine = true,
+            onValueChange = { pin = it },
+            label = stringResource(R.string.pairing_pin),
             isError = state.error != null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
             modifier = Modifier.focusRequester(focus),
         )
         state.error?.let {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(24.dp))
@@ -219,9 +247,9 @@ private fun PinEntry(state: PairingUiState.EnterPin, onSubmit: (String) -> Unit,
 @Composable
 private fun FailedView(state: PairingUiState.Failed, onRetry: () -> Unit, onCancel: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(stringResource(R.string.pairing_failed_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.pairing_failed_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(state.error.messageRes()), textAlign = TextAlign.Center)
+        Text(stringResource(state.error.messageRes()), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
         Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
         TextButton(onClick = onCancel) { Text(stringResource(R.string.pairing_choose_another)) }

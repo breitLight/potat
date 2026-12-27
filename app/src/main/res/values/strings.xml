@@ -116,6 +116,7 @@
     <string name="haptic_strong">Strong</string>
     <string name="haptic_max">Strongest</string>
     <string name="settings_haptics">Haptic feedback</string>
+    <string name="board_label" translatable="false">Link board</string>
     <string name="settings_hid_probe">HID code test</string>
 
 
@@ -207,6 +208,12 @@
     <string name="quick_channel">Widget and tile connection</string>
     <string name="widget_label">TV remote</string>
     <string name="widget_description">Control your Apple TV from the home screen. Resize it from a row of buttons to a full remote.</string>
+    <string name="widget_playing_label">Now playing</string>
+    <string name="widget_playing_description">What’s on the TV, with pause and skip. Make it taller for the volume.</string>
+    <string name="widget_open_playing">Open now playing</string>
+    <string name="widget_seconds" translatable="false">10</string>
+    <string name="widget_preview_title">Harbor Lights</string>
+    <string name="widget_preview_detail">S2 E3 · The Ferry</string>
     <string name="widget_ready">Tap a button to connect</string>
     <string name="widget_unreachable">Could not reach the TV</string>
     <string name="tile_play_pause">TV play/pause</string>
@@ -214,6 +221,8 @@
     <string name="settings_quick">Widget and quick access</string>
     <string name="settings_add_widget">Add the widget</string>
     <string name="settings_add_widget_hint">Works without opening the app. Resize it on the home screen for more buttons.</string>
+    <string name="settings_add_playing_widget">Add the now playing widget</string>
+    <string name="settings_add_playing_widget_hint">The cover and title, with pause and skip.</string>
     <string name="settings_add_widget_manual">Hold an empty spot on your home screen and choose Widgets.</string>
     <string name="settings_add_tile">Add the play/pause tile</string>
     <string name="settings_add_tile_hint">Puts a play/pause button in Quick Settings.</string>
@@ -234,7 +243,9 @@
     <string name="app_search">Search %1$s</string>
     <string name="app_search_label">Movie, show or person</string>
     <string name="app_search_go">Search</string>
-    <string name="app_search_pin">Add search to home screen</string>
+    <string name="page_plex_home">Plex Home</string>
+    <string name="page_plex_watchlist">Plex Watchlist</string>
+    <string name="page_youtube_watch_later">Play Watch later</string>
     <string name="app_search_no_field">%1$s did not open its search. If it asked who is watching, try again now.</string>
     <string name="voice_typing">Typing “%1$s”</string>
     <string name="voice_sleep">Turning the TV off</string>
@@ -265,10 +276,18 @@
     <string name="now_playing_rejected">The TV no longer accepts this pairing. Set it up again.</string>
     <string name="widget_settings">Widget</string>
     <string name="widget_customize">Customize the widget</string>
-    <string name="widget_customize_hint">Its look, its background and whether it shows what’s playing.</string>
+    <string name="widget_customize_hint">Its look, its background, its apps and whether it shows what’s playing.</string>
     <string name="widget_playing">Show what’s playing</string>
     <string name="widget_playing_hint">The title and cover appear on the larger sizes while something plays, in place of a few buttons on some. Turn this off to always keep the buttons. Needs now playing to be set up.</string>
+    <string name="widget_art_tint">Color from the cover</string>
+    <string name="widget_art_tint_hint">Gives the now playing widget a hint of the cover’s color.</string>
     <string name="widget_background">Background</string>
+    <string name="widget_apps">Apps on the widgets</string>
+    <string name="widget_apps_same">Same as the remote</string>
+    <string name="widget_apps_own">Choose</string>
+    <string name="widget_apps_hint">Up to eight, in the order you tap them. Smaller widgets show the first ones.</string>
+    <string name="widget_apps_none">None chosen</string>
+    <string name="widget_apps_change">Change the apps</string>
     <string name="widget_no_background">None</string>
     <string name="percent">%1$d%%</string>
     <string name="look_same">Same as app</string>

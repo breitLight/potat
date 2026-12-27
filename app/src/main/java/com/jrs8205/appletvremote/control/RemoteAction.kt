@@ -4,6 +4,7 @@ package com.jrs8205.appletvremote.control
 enum class RemoteAction {
     UP, DOWN, LEFT, RIGHT, SELECT,
     BACK, HOME, PLAY_PAUSE,
+    SKIP_BACK, SKIP_FORWARD,
     VOLUME_UP, VOLUME_DOWN, MUTE,
     POWER,
     ;

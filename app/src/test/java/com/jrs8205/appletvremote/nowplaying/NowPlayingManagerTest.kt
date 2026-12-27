@@ -33,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalStdlibApi::class)
@@ -49,10 +50,12 @@ class NowPlayingManagerTest {
     private val tv = FakeAirPlayTv()
     private val log = ConnectionLog(logcat = {})
     private val fetched = CopyOnWriteArrayList<String>()
+    private val failures = ArrayDeque<Exception>()
     private val controller = controller()
     private val manager = NowPlayingManager(
         scope, controller, AirPlayRepository(store, cipher), PlainSocketConnector, "Potat", log,
-        coverDownloads = SettingsRepository(store).settings.map { it.coverDownloads }, fetchImage = { url -> fetched += url; url.toByteArray() }, port = { tv.port }, firstRetryMs = 50, lastRetryMs = 200, artworkPatienceMs = 50,
+        coverDownloads = SettingsRepository(store).settings.map { it.coverDownloads }, fetchImage = { url -> fetched += url; failures.removeFirstOrNull()?.let { throw it }; url.toByteArray() }, port = { tv.port }, firstRetryMs = 50, lastRetryMs = 200, artworkPatienceMs = 50,
+        artworkRetriesMs = List(6) { 100L }, downloadRetriesMs = listOf(20, 20, 20),
     )
 
     private fun controller() = RemoteController(
@@ -200,6 +203,55 @@ class NowPlayingManagerTest {
         delay(300)
         assertEquals(listOf("https://covers.example.com/ferry.jpg"), fetched.toList())
         assertNull(manager.coverQuestion.value)
+    }
+
+    @Test
+    fun aCoverIsAskedForEvenWhenTheAppDoesNotSayItHasOne() = test {
+        tv.artwork = byteArrayOf(1)
+        setUp()
+        tv.play("The Ferry", 1200.0, artworkId = null)
+        manager.state.first { it.artwork != null }
+    }
+
+    @Test
+    fun theLogSaysHowACoverCameButNotWhatPlays() = test {
+        val settings = SettingsRepository(store)
+        settings.setCoverDownloads(true)
+        setUp()
+        tv.play("The Ferry", 1200.0, artworkUrl = "https://covers.example.com/ferry.jpg")
+        manager.state.first { it.artwork != null }
+
+        val lines = log.lines.value.filter { "cover: " in it }
+        assertTrue("$lines", lines.any { "com.netflix.Netflix says cover=true, web=covers.example.com, id=cover" in it })
+        assertTrue("$lines", lines.any { "from the TV, try 1: no picture" in it })
+        assertTrue("$lines", lines.any { "from the web, try 1: " in it })
+        assertTrue("$lines", lines.none { "ferry" in it.lowercase() })
+    }
+
+    @Test
+    fun aCoverTheTvHasOnlyLaterStillArrives() = test {
+        setUp()
+        tv.play("The Ferry", 1200.0)
+        log.lines.first { lines -> lines.any { "from the TV, try 4: no picture" in it } }
+        tv.artwork = byteArrayOf(1)
+        assertEquals("The Ferry", manager.state.first { it.artwork != null }.artwork!!.id)
+    }
+
+    @Test
+    fun aDownloadThatFailsIsTriedAgainUnlessTheServerHasNoSuchCover() = test {
+        SettingsRepository(store).setCoverDownloads(true)
+        setUp()
+        failures += listOf(IOException("covers.example.com/ferry.jpg"), CoverRefused("HTTP 503", final = false))
+        tv.play("The Ferry", 1200.0, artworkUrl = "https://covers.example.com/ferry.jpg")
+        manager.state.first { it.artwork != null }
+        assertEquals(3, fetched.size)
+        assertTrue(log.lines.value.none { "ferry" in it.lowercase() })
+
+        failures += CoverRefused("HTTP 404", final = true)
+        tv.play("The Pier", 10.0, artworkUrl = "https://covers.example.com/pier.jpg")
+        log.lines.first { lines -> lines.any { "HTTP 404" in it } }
+        delay(200)
+        assertEquals(4, fetched.size)
     }
 
     @Test

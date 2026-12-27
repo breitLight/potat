@@ -1,10 +1,14 @@
 package com.jrs8205.appletvremote.ui.remote
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +23,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -36,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,8 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -62,7 +65,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,7 @@ import com.jrs8205.appletvremote.protocol.airplay.AirPlayHttpException
 import com.jrs8205.appletvremote.protocol.airplay.NowPlaying
 import com.jrs8205.appletvremote.protocol.airplay.PlaybackStatus
 import com.jrs8205.appletvremote.protocol.pairing.PairingException
+import com.jrs8205.appletvremote.ui.PinCodeField
 import com.jrs8205.appletvremote.ui.theme.LocalRemotePalette
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -106,19 +109,27 @@ private fun Cover(art: Bitmap?, modifier: Modifier) {
 fun NowPlayingCard(playing: NowPlaying, art: Bitmap?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalRemotePalette.current
     // Two lines and the bar under them, at any text size.
-    val height = 72.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val height = 74.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val cardShape = RoundedCornerShape(22.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(
+                elevation = if (palette.metal) 5.dp else 2.dp,
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.24f),
+                spotColor = Color.Black.copy(alpha = 0.30f),
+            )
+            .clip(cardShape)
             .background(palette.face())
-            .border(1.dp, palette.edge, RoundedCornerShape(22.dp))
-            .clickable(onClickLabel = stringResource(R.string.now_playing_open), role = Role.Button, onClick = onOpen),
+            .border(1.dp, palette.edge, cardShape)
+            .clickable(onClickLabel = stringResource(R.string.now_playing_open), role = Role.Button, onClick = onOpen)
+            .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(art, Modifier.width(72.dp).fillMaxHeight())
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+        Cover(art, Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(16.dp)))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(playing.headline.orEmpty(), style = MaterialTheme.typography.titleSmall, color = palette.onButton, maxLines = 1, overflow = TextOverflow.Ellipsis)
             (playing.detail ?: playing.appName)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = palette.onButtonMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -169,7 +180,18 @@ fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit,
             // Posters stand, stills lie down: the picture keeps its own shape inside a fixed height.
             val shape = RoundedCornerShape(20.dp)
             if (art != null) {
-                Image(art.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 200.dp).widthIn(max = 360.dp).aspectRatio(art.width / art.height.toFloat()).clip(shape))
+                Image(
+                    art.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .heightIn(max = 200.dp)
+                        .widthIn(max = 360.dp)
+                        .aspectRatio(art.width / art.height.toFloat())
+                        .shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.28f), spotColor = Color.Black.copy(alpha = 0.34f))
+                        .clip(shape)
+                        .border(1.dp, palette.edge, shape),
+                )
             } else {
                 Cover(null, Modifier.size(width = 180.dp, height = 180.dp).clip(shape))
             }
@@ -187,18 +209,54 @@ fun NowPlayingSheet(playing: NowPlaying, art: Bitmap?, onSeek: (Double) -> Unit,
                 val shown = chosen ?: position
                 val at = clock(shown)
                 val positionLabel = stringResource(R.string.now_playing_position)
+                val interaction = remember { MutableInteractionSource() }
+                val activeDrag by interaction.collectIsDraggedAsState()
+                val activePress by interaction.collectIsPressedAsState()
+                val thumbSize by animateDpAsState(if (activeDrag || activePress) 18.dp else 14.dp, label = "scrubThumb")
+                val fill = if (palette.metal && !palette.dark) palette.text else palette.accent
+                val trackBg = palette.muted.copy(alpha = 0.25f)
                 Slider(
-                    value = shown.toFloat(),
+                    value = shown.toFloat().coerceIn(0f, length.toFloat()),
                     onValueChange = { chosen = it.toDouble() },
                     onValueChangeFinished = { chosen?.let(onSeek) },
-                    valueRange = 0f..length.toFloat(),
+                    valueRange = 0f..length.toFloat().coerceAtLeast(1f),
                     enabled = playing.canSeek,
+                    interactionSource = interaction,
+                    thumb = {
+                        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier
+                                    .size(thumbSize)
+                                    .shadow(3.dp, CircleShape)
+                                    .background(fill, CircleShape),
+                            )
+                        }
+                    },
+                    track = { sliderState ->
+                        val fraction = ((sliderState.value - sliderState.valueRange.start) /
+                            (sliderState.valueRange.endInclusive - sliderState.valueRange.start).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(trackBg),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .background(fill, CircleShape),
+                            )
+                        }
+                    },
                     // Read out as a time instead of a percentage.
                     modifier = Modifier.semantics { contentDescription = positionLabel; stateDescription = at },
                 )
+                val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(at, style = MaterialTheme.typography.labelMedium, color = palette.muted)
-                    Text("-" + clock(length - shown), style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                    Text(at, style = timeStyle, color = palette.muted)
+                    Text("-" + clock(length - shown), style = timeStyle, color = palette.muted)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -231,14 +289,11 @@ fun NowPlayingSetupDialog(setup: NowPlayingSetup, onPin: (String) -> Unit, onRet
                         val focus = remember { FocusRequester() }
                         LaunchedEffect(Unit) { focus.requestFocus() }
                         LaunchedEffect(pin) { if (pin.length == 4) onPin(pin) }
-                        OutlinedTextField(
+                        PinCodeField(
                             value = pin,
-                            onValueChange = { value -> pin = value.filter(Char::isDigit).take(4) },
-                            label = { Text(stringResource(R.string.pairing_pin)) },
-                            singleLine = true,
+                            onValueChange = { pin = it },
+                            label = stringResource(R.string.pairing_pin),
                             isError = setup.lastWasWrong,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
                             modifier = Modifier.focusRequester(focus),
                         )
                     }

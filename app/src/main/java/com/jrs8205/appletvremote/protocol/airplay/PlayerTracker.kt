@@ -1,5 +1,7 @@
 package com.jrs8205.appletvremote.protocol.airplay
 
+import java.net.URI
+
 /**
  * Follows the TV's players. Every app has a client with one or more players, each with its own queue;
  * the messages name the player they are about, and separate ones say which client and player are in front.
@@ -103,7 +105,13 @@ internal class PlayerTracker(private val clock: () -> Long = System::currentTime
             5 -> PlaybackStatus.SEEKING
             else -> PlaybackStatus.STOPPED
         }
-        val artworkId = if (data.bool(19) == true || data.has(70)) text(80) ?: text(44) ?: item.id ?: text(1) else null
+        val (idKind, artworkId) = listOf("cover" to text(80), "content" to text(44), "item" to item.id, "title" to text(1)).firstOrNull { it.second != null } ?: ("none" to null)
+        val address = text(70)
+        val web = when {
+            address == null -> "none"
+            !address.startsWith("https://") -> "not https"
+            else -> runCatching { URI(address).host }.getOrNull() ?: "unreadable"
+        }
         val playing = NowPlaying(
             appId = id,
             appName = client.name,
@@ -120,7 +128,9 @@ internal class PlayerTracker(private val clock: () -> Long = System::currentTime
             rate = rate?.takeIf { it != 0.0 } ?: 1.0,
             canSeek = (player.commands + client.commands).any { it.int(1) == Mrp.COMMAND_SEEK && it.bool(2) == true },
             artworkId = artworkId,
-            artworkUrl = text(70)?.takeIf { it.startsWith("https://") },
+            artworkAnnounced = data.bool(19) == true || address != null,
+            artworkUrl = address?.takeIf { it.startsWith("https://") },
+            artworkNote = "$id says cover=${data.bool(19) ?: "nothing"}, web=$web, id=$idKind ${artworkId?.let(::coverTag)}",
         )
         return playing.takeIf { status != PlaybackStatus.STOPPED && it.headline != null }
     }
@@ -131,3 +141,6 @@ internal class PlayerTracker(private val clock: () -> Long = System::currentTime
         const val COCOA_EPOCH_SECONDS = 978_307_200.0
     }
 }
+
+/** Tells covers apart in the log without naming what plays; an id can hold the title. */
+internal fun coverTag(id: String): String = "%04x".format(id.hashCode() and 0xFFFF)

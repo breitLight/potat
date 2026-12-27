@@ -43,9 +43,12 @@ class WidgetSettingsActivity : ComponentActivity() {
         // Whatever is chosen here is already saved, so leaving in any way keeps the widget.
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        // Opened from a widget, it leaves out what only the other one has; from the app it shows everything.
+        val kind = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className
         val repository = appContainer.settingsRepository
         setContent {
             val settings by repository.settings.collectAsStateWithLifecycle(Settings())
+            val library by appContainer.appsRepository.library.collectAsStateWithLifecycle(null)
             AppTheme(settings.colorWay) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
@@ -53,7 +56,19 @@ class WidgetSettingsActivity : ComponentActivity() {
                         LookPicker(settings.widgetColorWay, { lifecycleScope.launch { repository.setWidgetColorWay(it) } }, sameAs = settings.colorWay)
                         Text(stringResource(R.string.widget_background), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
                         WidgetOpacityRow(settings.widgetOpacity) { lifecycleScope.launch { repository.setWidgetOpacity(it) } }
-                        SwitchRow(stringResource(R.string.widget_playing), stringResource(R.string.widget_playing_hint), settings.widgetShowsPlaying) { lifecycleScope.launch { repository.setWidgetShowsPlaying(it) } }
+                        library?.let { library ->
+                            WidgetAppsPicker(
+                                choices = AppPage.choices(library) { getString(it.title) },
+                                chosen = settings.widgetApps,
+                                shown = AppPage.onWidgets(library, settings) { getString(it.title) },
+                            ) { lifecycleScope.launch { repository.setWidgetApps(it) } }
+                        }
+                        if (kind != PlayingWidget::class.java.name) {
+                            SwitchRow(stringResource(R.string.widget_playing), stringResource(R.string.widget_playing_hint), settings.widgetShowsPlaying) { lifecycleScope.launch { repository.setWidgetShowsPlaying(it) } }
+                        }
+                        if (kind != RemoteWidget::class.java.name) {
+                            SwitchRow(stringResource(R.string.widget_art_tint), stringResource(R.string.widget_art_tint_hint), settings.widgetArtTint) { lifecycleScope.launch { repository.setWidgetArtTint(it) } }
+                        }
                         Spacer(Modifier.height(24.dp))
                         Button(onClick = ::finish, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.done)) }
                     }

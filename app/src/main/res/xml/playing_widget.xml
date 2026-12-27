@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.jrs8205.appletvremote.quick.WidgetSettingsActivity"
+    android:description="@string/widget_playing_description"
+    android:initialLayout="@layout/widget_idle_two"
+    android:minWidth="250dp"
+    android:minHeight="96dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="48dp"
+    android:maxResizeHeight="440dp"
+    android:previewLayout="@layout/widget_playing_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetCategory="home_screen|keyguard" />

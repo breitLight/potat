@@ -36,27 +36,40 @@ data class WidgetContent(
     val art: Bitmap? = null,
     /** Whether the title and cover are shown at all, and take the place of buttons where they need it. */
     val showPlaying: Boolean = true,
+    val skipBackSeconds: Int = 10,
+    val skipForwardSeconds: Int = 10,
+    /** A colour of the cover to lay over the now playing widget's background; null for the plain look. */
+    val tint: Int? = null,
+    /** The cover in its own shape, for the now playing widget; [art] is a square cut from it. */
+    val poster: Bitmap? = null,
+    /** What the widgets offer to open; smaller ones show the first of these. */
+    val apps: List<TvApp> = library.quickPicks(WIDGET_APPS_MAX),
 )
+
+/** Fills widgets that Android asks for, once the paired TV is known. */
+internal fun AppWidgetProvider.fill(context: Context, manager: AppWidgetManager, ids: IntArray, build: (WidgetContent) -> RemoteViews) {
+    val container = context.appContainer
+    val pending = goAsync()
+    container.appScope.launch {
+        try {
+            // Right after the process starts the paired TV is still being read from storage.
+            val content = withTimeoutOrNull(READ_TIMEOUT_MS) { container.widgetContent.first { it.state.device != null } } ?: container.widgetContent.first()
+            manager.updateAppWidget(ids, build(content))
+        } finally {
+            pending.finish()
+        }
+    }
+}
+
+private const val READ_TIMEOUT_MS = 2_000L
 
 /** The home screen remote. One widget that rearranges itself from a row of buttons to a full remote as it is resized. */
 class RemoteWidget : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        val container = context.appContainer
-        val pending = goAsync()
-        container.appScope.launch {
-            try {
-                // Right after the process starts the paired TV is still being read from storage.
-                val content = withTimeoutOrNull(READ_TIMEOUT_MS) { container.widgetContent.first { it.state.device != null } } ?: container.widgetContent.first()
-                manager.updateAppWidget(appWidgetIds, build(context, content))
-            } finally {
-                pending.finish()
-            }
-        }
-    }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) =
+        fill(context, manager, appWidgetIds) { build(context, it) }
 
     companion object {
-        private const val READ_TIMEOUT_MS = 2_000L
         private const val OPAQUE = 0xFF000000.toInt()
 
         private val actions = mapOf(
@@ -68,6 +81,8 @@ class RemoteWidget : AppWidgetProvider() {
             R.id.widget_back to RemoteAction.BACK,
             R.id.widget_home to RemoteAction.HOME,
             R.id.widget_play to RemoteAction.PLAY_PAUSE,
+            R.id.widget_rewind to RemoteAction.SKIP_BACK,
+            R.id.widget_forward to RemoteAction.SKIP_FORWARD,
             R.id.widget_volume_up to RemoteAction.VOLUME_UP,
             R.id.widget_volume_down to RemoteAction.VOLUME_DOWN,
             R.id.widget_mute to RemoteAction.MUTE,
@@ -85,6 +100,7 @@ class RemoteWidget : AppWidgetProvider() {
         private val volume = setOf(R.id.widget_volume_down, R.id.widget_volume_up)
         private val short = volume + R.id.widget_back + R.id.widget_play
         private val middle = short + R.id.widget_home + R.id.widget_mute
+        private val skips = setOf(R.id.widget_rewind, R.id.widget_forward)
         private val all = arrows + middle + setOf(R.id.widget_power, R.id.widget_mic, R.id.widget_apps)
 
         /** The buttons in each layout. All sizes travel in one message of limited size, so nothing is sent for a button that is not there. */
@@ -105,16 +121,24 @@ class RemoteWidget : AppWidgetProvider() {
             R.layout.widget_wide_apps_playing to arrows + middle,
             R.layout.widget_full to all,
             R.layout.widget_large to all,
+            R.layout.widget_playing_row to skips + R.id.widget_play,
+            R.layout.widget_playing_two to skips + R.id.widget_play,
+            R.layout.widget_playing_three to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_playing_tall to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_playing_stack to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_idle_two to skips + R.id.widget_play,
+            R.layout.widget_idle_three to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_idle_tall to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_idle_few to skips + R.id.widget_play + volume + R.id.widget_mute,
+            R.layout.widget_idle_high to skips + R.id.widget_play + volume + R.id.widget_mute,
         )
 
         /** Layouts whose mute button stands by itself; in the others it is part of the volume bar. */
         private val muteApart = setOf(R.layout.widget_pad_tall, R.layout.widget_tall, R.layout.widget_full)
-        internal val everyButton: Set<Int> get() = all
+        internal val everyButton: Set<Int> get() = all + skips
 
         /** Layouts whose title stands on a panel in the buttons' colour. */
         private val withPanel = setOf(R.layout.widget_wide_playing, R.layout.widget_wide_apps_playing)
-
-        fun isPlaced(context: Context): Boolean = ids(context).isNotEmpty()
 
         fun update(context: Context, content: WidgetContent) {
             val ids = ids(context)
@@ -122,9 +146,9 @@ class RemoteWidget : AppWidgetProvider() {
         }
 
         /** Asks the launcher to place the widget; false when the launcher cannot. */
-        fun requestPin(context: Context): Boolean {
+        fun requestPin(context: Context, widget: Class<out AppWidgetProvider> = RemoteWidget::class.java): Boolean {
             val manager = AppWidgetManager.getInstance(context)
-            return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(ComponentName(context, RemoteWidget::class.java), null, null)
+            return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(ComponentName(context, widget), null, null)
         }
 
         private fun ids(context: Context): IntArray =
@@ -144,7 +168,7 @@ class RemoteWidget : AppWidgetProvider() {
             fun plain(layout: Int) = painted(context, shown, layout)
             fun titled(layout: Int, apps: Int = 0) = painted(context, shown, layout).apply {
                 title(context, this, shown)
-                if (apps > 0) apps(context, this, shown.library, apps)
+                if (apps > 0) apps(context, this, shown.apps, apps)
             }
             return mapOf(
                 SizeF(150f, 48f) to plain(R.layout.widget_row_small),
@@ -158,7 +182,7 @@ class RemoteWidget : AppWidgetProvider() {
                 SizeF(270f, 150f) to if (playing) titled(R.layout.widget_wide_playing) else plain(R.layout.widget_wide),
                 SizeF(150f, 210f) to plain(R.layout.widget_pad_tall),
                 SizeF(210f, 210f) to plain(R.layout.widget_pad_tall),
-                SizeF(270f, 210f) to if (playing) titled(R.layout.widget_wide_apps_playing, apps = 4) else plain(R.layout.widget_wide_apps).apply { apps(context, this, shown.library, 4) },
+                SizeF(270f, 210f) to if (playing) titled(R.layout.widget_wide_apps_playing, apps = 4) else plain(R.layout.widget_wide_apps).apply { apps(context, this, shown.apps, 4) },
                 SizeF(150f, 270f) to titled(R.layout.widget_tall, apps = 2),
                 SizeF(210f, 270f) to titled(R.layout.widget_tall, apps = 3),
                 SizeF(270f, 270f) to titled(R.layout.widget_full, apps = 4),
@@ -166,8 +190,27 @@ class RemoteWidget : AppWidgetProvider() {
             )
         }
 
-        private fun painted(context: Context, content: WidgetContent, layout: Int): RemoteViews =
-            layout(context, layout).also { paint(context, it, content.colorWay.palette, content.opacity * 255 / 100, layout) }
+        internal fun painted(context: Context, content: WidgetContent, layout: Int): RemoteViews = layout(context, layout).also { views ->
+            val palette = content.colorWay.palette
+            paint(context, views, if (palette != null && content.tint != null) tinted(palette, content.tint) else palette, content.opacity * 255 / 100, layout, content.tint)
+            if (R.id.widget_rewind in buttons.getValue(layout)) {
+                views.setTextViewText(R.id.widget_rewind_seconds, content.skipBackSeconds.toString())
+                views.setTextViewText(R.id.widget_forward_seconds, content.skipForwardSeconds.toString())
+                views.setContentDescription(R.id.widget_rewind, context.getString(R.string.cd_skip_backward, content.skipBackSeconds))
+                views.setContentDescription(R.id.widget_forward, context.getString(R.string.cd_skip_forward, content.skipForwardSeconds))
+            }
+        }
+
+        /** As much of [tint] over [background] as leaves [text] easy to read. */
+        private fun tinted(background: Int, tint: Int, text: Int): Int =
+            (6 downTo 0).map { ColorUtils.blendARGB(background or OPAQUE, tint or OPAQUE, it * 0.05f) }.first { ColorUtils.calculateContrast(text or OPAQUE, it) >= 6.0 || it == background or OPAQUE }
+
+        /** The look over a coloured background; its flat buttons follow, a metal look keeps its black ones. */
+        private fun tinted(palette: ColorWay.Palette, tint: Int): ColorWay.Palette {
+            val background = tinted(if (palette.dark) palette.top else palette.bottom, tint, palette.text)
+            val soft = ColorUtils.blendARGB(background, palette.text or OPAQUE, if (palette.dark) 0.12f else 0.08f)
+            return palette.copy(top = background, bottom = background, muted = palette.text, button = if (palette.metal) palette.button else soft, onButton = if (palette.metal) palette.onButton else palette.text)
+        }
 
         private fun layout(context: Context, layout: Int): RemoteViews = RemoteViews(context.packageName, layout).apply {
             val present = buttons.getValue(layout)
@@ -189,7 +232,7 @@ class RemoteWidget : AppWidgetProvider() {
          * Sets every colour each time, also those a layout already starts with: a launcher keeps the views
          * when the look changes, and whatever is not set again stays as the look before left it.
          */
-        private fun paint(context: Context, views: RemoteViews, palette: ColorWay.Palette?, alpha: Int, layout: Int) {
+        private fun paint(context: Context, views: RemoteViews, palette: ColorWay.Palette?, alpha: Int, layout: Int, tint: Int?) {
             val metal = palette?.metal == true
             val button = Shade(palette?.button, R.color.widget_button)
             val onButton = Shade(palette?.onButton, R.color.widget_on_button)
@@ -214,7 +257,7 @@ class RemoteWidget : AppWidgetProvider() {
             }
 
             if (palette == null) {
-                fadePhoneColors(context, views, alpha)
+                phoneBackground(context, views, alpha, tint)
             } else {
                 val background = ColorUtils.setAlphaComponent((if (palette.dark) palette.top else palette.bottom) or OPAQUE, alpha)
                 views.setColorStateList(android.R.id.background, "setBackgroundTintList", ColorStateList.valueOf(background))
@@ -225,6 +268,10 @@ class RemoteWidget : AppWidgetProvider() {
             for (view in present - arrows - R.id.widget_play) {
                 if (view !in inBar) fill(view, button, palette?.button, R.drawable.widget_chip, R.drawable.widget_chip_metal)
                 onButton.tint(views, view, "setImageTintList")
+            }
+            if (R.id.widget_rewind in present) {
+                onButton.text(views, R.id.widget_rewind_seconds)
+                onButton.text(views, R.id.widget_forward_seconds)
             }
             // Play stands out, as in the app. A metal look's black accent gets the gloss of the other black buttons.
             val darkMain = palette != null && ColorUtils.calculateLuminance(palette.accent or OPAQUE) < 0.2
@@ -240,8 +287,8 @@ class RemoteWidget : AppWidgetProvider() {
                 onButton.text(views, R.id.widget_select)
             }
             val slots = when (layout) {
-                R.layout.widget_large -> 8
-                R.layout.widget_full, R.layout.widget_wide_apps, R.layout.widget_wide_apps_playing -> 4
+                R.layout.widget_large, R.layout.widget_idle_tall, R.layout.widget_idle_high -> 8
+                R.layout.widget_full, R.layout.widget_wide_apps, R.layout.widget_wide_apps_playing, R.layout.widget_idle_few, R.layout.widget_idle_two, R.layout.widget_idle_three -> 4
                 R.layout.widget_tall -> 3
                 else -> 0
             }
@@ -256,7 +303,7 @@ class RemoteWidget : AppWidgetProvider() {
             } else {
                 Shade(palette?.text, R.color.widget_text).text(views, R.id.widget_name)
                 // The quieter colour is made for the widget's own background and gets lost on a wallpaper.
-                val quiet = alpha == 255
+                val quiet = alpha == 255 && tint == null
                 Shade(if (quiet) palette?.muted else palette?.text, if (quiet) R.color.widget_text_secondary else R.color.widget_text).text(views, R.id.widget_status)
             }
         }
@@ -269,21 +316,23 @@ class RemoteWidget : AppWidgetProvider() {
             else -> 0x1F000000
         }
 
-        /** The layouts take the phone's colours from resources, which know day and night; a see-through one has to name both. */
-        private fun fadePhoneColors(context: Context, views: RemoteViews, alpha: Int) {
-            if (alpha == 255) {
+        /** The layouts take the phone's colours from resources, which know day and night; a see-through or tinted one has to name both. */
+        private fun phoneBackground(context: Context, views: RemoteViews, alpha: Int, tint: Int?) {
+            if (alpha == 255 && tint == null) {
                 views.setColorStateList(android.R.id.background, "setBackgroundTintList", R.color.widget_background)
                 return
             }
             fun background(night: Int): ColorStateList {
                 val configuration = Configuration(context.resources.configuration).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night }
-                return ColorStateList.valueOf(ColorUtils.setAlphaComponent(context.createConfigurationContext(configuration).getColor(R.color.widget_background), alpha))
+                val then = context.createConfigurationContext(configuration)
+                val plain = then.getColor(R.color.widget_background)
+                return ColorStateList.valueOf(ColorUtils.setAlphaComponent(if (tint == null) plain else tinted(plain, tint, then.getColor(R.color.widget_text)), alpha))
             }
             views.setColorStateList(android.R.id.background, "setBackgroundTintList", background(Configuration.UI_MODE_NIGHT_NO), background(Configuration.UI_MODE_NIGHT_YES))
         }
 
         /** The title, or the TV's name, with the cover and a way into the app. */
-        private fun title(context: Context, views: RemoteViews, content: WidgetContent) {
+        internal fun title(context: Context, views: RemoteViews, content: WidgetContent) {
             val state = content.state
             views.setTextViewText(R.id.widget_name, content.headline ?: state.device?.name ?: context.getString(R.string.app_name))
             views.setTextViewText(
@@ -300,12 +349,14 @@ class RemoteWidget : AppWidgetProvider() {
         }
 
         /** Up to [count] apps, in rows of four. An empty row gives its place to the buttons. */
-        private fun apps(context: Context, views: RemoteViews, library: AppLibrary, count: Int) {
-            val picks: List<TvApp> = library.quickPicks(count)
+        /** Shows up to [count] of [apps], [perRow] beside each other. */
+        internal fun apps(context: Context, views: RemoteViews, apps: List<TvApp>, count: Int, perRow: Int = APPS_PER_ROW) {
+            val picks = apps.take(count)
             views.setViewVisibility(R.id.widget_app_row, if (picks.isEmpty()) View.GONE else View.VISIBLE)
-            if (count > APPS_PER_ROW) views.setViewVisibility(R.id.widget_app_row_2, if (picks.size > APPS_PER_ROW) View.VISIBLE else View.GONE)
+            if (count > APPS_PER_ROW) views.setViewVisibility(R.id.widget_app_row_2, if (picks.size > perRow) View.VISIBLE else View.GONE)
             appSlots.take(maxOf(count, APPS_PER_ROW)).forEachIndexed { index, slot ->
-                val app = picks.getOrNull(index)
+                val place = index % APPS_PER_ROW
+                val app = if (place < perRow) picks.getOrNull(index / APPS_PER_ROW * perRow + place) else null
                 views.setViewVisibility(slot, if (app == null) View.GONE else View.VISIBLE)
                 if (app != null) {
                     views.setTextViewText(slot, app.name)

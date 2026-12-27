@@ -7,14 +7,14 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="horizontal"
-    android:padding="2dp">
+    android:padding="4dp">
     <ImageView
         android:id="@+id/widget_art"
-        android:layout_width="42dp"
+        android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="8dp"
-        android:layout_marginVertical="6dp"
-        android:layout_marginEnd="3dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginVertical="5dp"
+        android:layout_marginEnd="4dp"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
         android:visibility="gone" />
@@ -36,18 +36,21 @@
             android:text="@string/widget_ready" />
     </LinearLayout>
     <LinearLayout
-        android:layout_width="132dp"
+        android:layout_width="140dp"
         android:layout_height="match_parent"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/widget_play"
             style="@style/WidgetButton.Main"
+            android:layout_width="50dp"
+            android:layout_weight="0"
             android:contentDescription="@string/cd_play_pause"
             android:src="@drawable/ic_play_pause" />
         <LinearLayout
             android:id="@+id/widget_volume"
             style="@style/WidgetVolume"
-            android:layout_weight="2">
+            android:layout_weight="1">
             <ImageButton
                 android:id="@+id/widget_volume_down"
                 style="@style/WidgetBare"

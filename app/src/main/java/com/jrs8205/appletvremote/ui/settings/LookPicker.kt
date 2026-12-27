@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,12 +28,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.data.ColorWay
@@ -54,7 +60,7 @@ fun LookPicker(selected: ColorWay?, onSelect: (ColorWay?) -> Unit, sameAs: Color
     Row(
         modifier = Modifier
             .horizontalScroll(scroll)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         choices.forEach { way ->
@@ -69,24 +75,60 @@ fun LookPicker(selected: ColorWay?, onSelect: (ColorWay?) -> Unit, sameAs: Color
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.selectable(selected = isSelected, role = Role.RadioButton) { onSelect(way) },
             ) {
-                Column(
-                    modifier = Modifier
-                        .size(width = 72.dp, height = 104.dp)
-                        .clip(shape)
-                        .then(if (palette != null) Modifier.remoteBody(palette) else Modifier.background(Brush.verticalGradient(listOf(top, bottom))))
-                        .border(if (isSelected) 3.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                ) {
-                    Box(Modifier.size(42.dp).background(pad, CircleShape).border(1.dp, accent.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
-                        if (way == null) Icon(Icons.Rounded.Link, contentDescription = null, tint = palette?.highlight ?: accent)
+                Box {
+                    Column(
+                        modifier = Modifier
+                            .size(width = 72.dp, height = 104.dp)
+                            .shadow(if (isSelected) 6.dp else 1.dp, shape)
+                            .clip(shape)
+                            .then(if (palette != null) Modifier.remoteBody(palette) else Modifier.background(Brush.verticalGradient(listOf(top, bottom))))
+                            .border(if (isSelected) 2.5.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(42.dp)
+                                .background(pad, CircleShape)
+                                .border(1.dp, if (palette?.metal == true) Color.Black.copy(alpha = 0.45f) else accent.copy(alpha = 0.25f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (palette?.metal == true) {
+                                Box(
+                                    Modifier
+                                        .size(26.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(lerp(palette.pad, Color.Black, 0.38f), lerp(palette.pad, Color.White, 0.08f)),
+                                            ),
+                                            CircleShape,
+                                        )
+                                        .border(1.dp, Color.Black.copy(alpha = 0.5f), CircleShape),
+                                )
+                            }
+                            if (way == null) Icon(Icons.Rounded.Link, contentDescription = null, tint = palette?.highlight ?: accent)
+                        }
+                        Box(Modifier.size(18.dp).background(accent, CircleShape))
                     }
-                    Box(Modifier.size(18.dp).background(accent, CircleShape))
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .size(22.dp)
+                                .shadow(3.dp, CircleShape)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
+                        }
+                    }
                 }
                 Text(
                     stringResource(way?.label() ?: R.string.look_same),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }

@@ -1,5 +1,7 @@
 package com.jrs8205.appletvremote
 
+import com.jrs8205.appletvremote.nowplaying.Images
+import android.widget.RemoteViews
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
 import android.app.Instrumentation
@@ -54,6 +56,7 @@ import com.jrs8205.appletvremote.protocol.pairing.FakeAccessory
 import com.jrs8205.appletvremote.protocol.pairing.PairSetup
 import com.jrs8205.appletvremote.quick.QuickControl
 import com.jrs8205.appletvremote.quick.QuickControlService
+import com.jrs8205.appletvremote.quick.PlayingWidget
 import com.jrs8205.appletvremote.quick.RemoteWidget
 import com.jrs8205.appletvremote.quick.SearchActivity
 import com.jrs8205.appletvremote.quick.ShortcutActivity
@@ -129,11 +132,11 @@ class OnDeviceTest {
     }
 
     /** Inflates every widget size the way a launcher does and returns the views. */
-    private fun widgets(content: WidgetContent = runBlocking { container.widgetContent.first() }): Map<SizeF, View> {
+    private fun widgets(content: WidgetContent = runBlocking { container.widgetContent.first() }, sizes: (Context, WidgetContent) -> Map<SizeF, RemoteViews> = RemoteWidget::sizes): Map<SizeF, View> {
         val density = context.resources.displayMetrics.density
         val views = mutableMapOf<SizeF, View>()
         instrumentation.runOnMainSync {
-            RemoteWidget.sizes(context, content).forEach { (size, remoteViews) ->
+            sizes(context, content).forEach { (size, remoteViews) ->
                 val view = remoteViews.apply(context, FrameLayout(context))
                 val width = ((when { size.width < 200f -> 170f; size.width < 250f -> 215f; else -> 350f }) * density).toInt()
                 val height = ((when { size.height < 100f -> 64f; size.height < 150f -> 112f; size.height < 200f -> 176f; size.height < 250f -> 240f; size.height < 300f -> 372f; else -> 440f }) * density).toInt()
@@ -220,7 +223,7 @@ class OnDeviceTest {
     }
 
     @Test
-    fun nowPlayingFromPairingToEverySurface() = waiting(limitMs = 240_000) {
+    fun nowPlayingFromPairingToEverySurface() = waiting(limitMs = 720_000) { // Reading the shade takes a minute each time without a graphics card.
         val poster = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888).also { bitmap ->
             val paint = Paint().apply { shader = LinearGradient(0f, 0f, 400f, 600f, Color.rgb(20, 60, 110), Color.rgb(240, 150, 70), Shader.TileMode.CLAMP) }
             Canvas(bitmap).drawRect(0f, 0f, 400f, 600f, paint)
@@ -295,10 +298,40 @@ class OnDeviceTest {
             parcel.recycle()
             assertNull("switched off, the buttons stay", widgets(content.copy(showPlaying = false)).getValue(SizeF(270f, 150f)).findViewById<TextView>(R.id.widget_name))
 
+            // The now playing widget: every size draws and has the title, and its buttons and cover do what they say.
+            val art = checkNotNull(content.art)
+            for ((name, shown) in listOf("playing" to content, "tint" to content.copy(tint = Images.tint(art)), "idle" to content.copy(headline = null, detail = null, art = null))) {
+                for ((size, view) in widgets(shown, PlayingWidget::sizes)) {
+                    if (name != "idle") assertEquals("Harbor Lights", view.findViewById<TextView>(R.id.widget_name).text.toString())
+                    for (id in listOf(R.id.widget_rewind, R.id.widget_play, R.id.widget_forward)) view.findViewById<View>(id).let { assertTrue("$name $size", it.width > 0 && it.height > 0) }
+                    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    instrumentation.runOnMainSync { view.draw(Canvas(bitmap)) }
+                    save("nowplaying_${name}_${size.width.toInt()}x${size.height.toInt()}", bitmap)
+                }
+            }
+            val nowPlayingWidget = widgets(content, PlayingWidget::sizes).getValue(SizeF(270f, 96f))
+            for ((id, seconds) in listOf(R.id.widget_forward to 10.0, R.id.widget_rewind to -10.0)) {
+                instrumentation.runOnMainSync { nowPlayingWidget.findViewById<View>(id).performClick() }
+                val until = System.currentTimeMillis() + 20_000
+                while (tv.messages.none { (it.content["_skpS"] as? Number)?.toDouble() == seconds }) {
+                    if (System.currentTimeMillis() > until) error("no skip of $seconds; TV saw ${tv.messages.filter { it.name == "_mcc" }.map { it.content }}")
+                    Thread.sleep(50)
+                }
+            }
+            instrumentation.runOnMainSync { nowPlayingWidget.findViewById<View>(R.id.widget_art).performClick() }
+            waitFor("Playing in Netflix")
+            shot("nowplaying_opened")
+            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            Thread.sleep(1_500)
+            val both = Parcel.obtain()
+            PlayingWidget.build(context, content).writeToParcel(both, 0)
+            assertTrue("now playing widget update of ${both.dataSize()} bytes", both.dataSize() < 400_000)
+            both.recycle()
+
             // The playback controls in the shade carry volume buttons that reach the TV.
             fun system() = nodes().filter { it.packageName == "com.android.systemui" }
             fun openShade(action: Int, name: String) {
-                val until = System.currentTimeMillis() + 20_000
+                val until = System.currentTimeMillis() + 120_000
                 do {
                     instrumentation.uiAutomation.performGlobalAction(action)
                     Thread.sleep(3_000)
@@ -331,6 +364,8 @@ class OnDeviceTest {
             while (airPlay.seeks.isEmpty()) Thread.sleep(50)
             instrumentation.runOnMainSync { activity.finish() }
         } finally {
+            // Left open after a failure, it would cover every test after this one.
+            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
             container.nowPlaying.endSetup()
             container.nowPlaying.turnOff()
             container.airPlayPort = AIRPLAY_PORT
@@ -528,7 +563,9 @@ class OnDeviceTest {
             tapText("Open again")
             tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = 1)
             tapText("Save")
-            assertEquals(listOf(TvApp(saved, "Bunny")), container.appsRepository.library.first { it.titles.isNotEmpty() }.titles)
+            val library = withTimeoutOrNull(20_000) { container.appsRepository.library.first { it.titles.isNotEmpty() } }
+                ?: error("nothing was saved; still offered: ${container.sharedTitle.value}; screen shows ${texts()}; log ${container.connectionLog.lines.value.takeLast(15)}")
+            assertEquals(listOf(TvApp(saved, "Bunny")), library.titles)
             assertNull(container.sharedTitle.value)
             Thread.sleep(1_500)
             shot("share_saved")
@@ -657,6 +694,24 @@ class OnDeviceTest {
         val activity = instrumentation.startActivitySync(Intent(context, WidgetSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(1_500)
         shot("widget_settings")
+        // Its own apps: starts from what the widgets show, and what is tapped goes last.
+        container.remoteController.connect()
+        val library = container.appsRepository.library.first { library -> library.apps.any { it.name == "Plex" } }
+        val shown = library.quickPicks(8).map { it.id }
+        val repository = container.settingsRepository
+        try {
+            tapText("Choose")
+            waitFor("Plex Watchlist")
+            Thread.sleep(1_000)
+            assertEquals(shown, repository.settings.first { it.widgetApps != null }.widgetApps)
+            tapText("Plex Watchlist")
+            assertEquals(shown + "plex://watchlist", repository.settings.first { it.widgetApps != shown }.widgetApps)
+            container.widgetContent.first { content -> content.apps.lastOrNull()?.name == "Plex Watchlist" }
+            Thread.sleep(500)
+            shot("widget_apps")
+        } finally {
+            repository.setWidgetApps(null)
+        }
         instrumentation.runOnMainSync { activity.finish() }
     }
 
@@ -727,6 +782,37 @@ class OnDeviceTest {
         waitFor("Keyboard")
         shot("search_plex_remote")
         assertTrue("OK would have typed a letter", tv.messages.none { it.name == "_hidC" && it.content["_hidC"] == HidButton.SELECT.code.toLong() })
+    }
+
+    @Test
+    fun appsOfferTheirPages() = waiting(limitMs = 180_000) {
+        val plex = TvApp("com.plexapp.plex", "Plex")
+        container.remoteController.connect()
+        container.appsRepository.library.first { plex in it.apps }
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_APPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        fun hold() {
+            waitFor("Plex")
+            val row = generateSequence(find("Plex")) { it.parent }.firstOrNull { it.isLongClickable }
+            check(checkNotNull(row) { "nothing to hold; screen shows ${texts()}" }.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) { "Plex could not be held" }
+            waitFor("Plex Watchlist")
+            Thread.sleep(1_000)
+        }
+        hold()
+        assertTrue("${texts()}", texts().containsAll(listOf("Plex Home", "Search Plex", "Add to home screen")))
+        shot("app_pages")
+        val before = tv.messages.count { it.name == "_launchApp" }
+        tapText("Plex Watchlist")
+        assertEquals(mapOf("_urlS" to "plex://watchlist"), tv.awaitMessage("_launchApp", timeoutMs = 20_000, skip = before).content)
+        hold()
+        tapText("Add to home screen")
+        waitFor("Cancel")
+        Thread.sleep(1_000)
+        assertTrue("${texts()}", texts().containsAll(listOf("Plex", "Plex Home", "Plex Watchlist", "Search Plex")))
+        shot("app_pages_icon")
+        tapText("Cancel")
+        instrumentation.runOnMainSync { activity.finish() }
     }
 
     @Test

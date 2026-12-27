@@ -6,29 +6,37 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jrs8205.appletvremote.R
 import com.jrs8205.appletvremote.data.SettingsRepository
@@ -55,17 +63,29 @@ fun OnboardingScreen(settingsRepository: SettingsRepository) {
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        // The launcher icon keeps a wide empty margin; the offset lines the TV up with the text.
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(200.dp).offset(x = (-48).dp))
-        Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        val badgeShape = RoundedCornerShape(24.dp)
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .shadow(12.dp, badgeShape, ambientColor = Color(0xFF4A3860).copy(alpha = 0.4f), spotColor = Color(0xFF1A1322).copy(alpha = 0.45f))
+                .clip(badgeShape)
+                .border(1.dp, Color.White.copy(alpha = 0.16f), badgeShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Adaptive icon layers keep the middle two thirds visible inside the squircle.
+            Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.requiredSize(126.dp))
+            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(126.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.onboarding_body), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.onboarding_ready), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.onboarding_ready), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Only newer Android versions ask, so only they are told.
         if (context.needsLocalNetworkPermission()) {
             Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.onboarding_local_network_notice), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.onboarding_local_network_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(32.dp))
         Button(

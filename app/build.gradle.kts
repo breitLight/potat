@@ -20,8 +20,8 @@ android {
         applicationId = "com.breitway.potat"
         minSdk = 34
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.0.2"
+        versionCode = 16
+        versionName = "1.0.4"
         // Where the donation row in Settings leads; without an address there is no such row.
         buildConfigField("String", "DONATE_URL", "\"${providers.gradleProperty("donateUrl").getOrElse("")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
